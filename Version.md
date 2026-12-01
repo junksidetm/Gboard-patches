@@ -2220,3 +2220,12 @@
 - **Files Modified**:
   - `Version.md` (Appended)
 - **Status**: 100% (CI Green & Released on GitHub; Mirror Sync In Progress)
+
+
+## [2026-12-01 23:44:00 IST] - Mirror Sync Status Note (GitLab & Codeberg)
+- **Action**: Pushed release tags (`v4.0.0` through `v4.6.0`) to `gitlab` and checked `gitlab/main` and `codeberg/main` synchronization status.
+- **Findings**:
+  - **GitHub (`origin`)**: `main` and tag `v4.6.0` (`patches-4.6.0.mpp`) are live and up to date.
+  - **GitLab (`gitlab`)**: All tags (`v4.0.0`..`v4.6.0`) pushed successfully; `gitlab/main` is diverged at the `v4.3.0` mirror-signed commit lineage (`e67ae25`), awaiting explicit `--force-with-lease` or mirror resync strategy.
+  - **Codeberg (`codeberg`)**: Push rejected remotely with `Forgejo: Quota exceeded` (`codeberg/main` is at `1858579`), requiring storage quota cleanup on the Codeberg account before syncing `main` and `v4.6.0`.
+- **Status**: Complete on GitHub (`v4.6.0` Released & CI Green); Mirror Action Pending User Confirmation / Codeberg Quota
