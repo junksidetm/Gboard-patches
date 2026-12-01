@@ -2194,3 +2194,19 @@
   - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt`
   - `Version.md` (Appended)
 - **Status**: In Progress (Fixes Committed; Remote CI Verification Queued)
+
+
+## [2026-12-01 23:35:00 IST] - Finalize ExpressiveSkinModel Unboxing Fix, Emoji Font Baseline & SoftKey Catalog Test
+- **Action**: Resolved the remaining 3 `:extensions:extension:testDebugUnitTest` failures and 1 `:patches:test` contract failure surfaced in CI runs `46709298940` and `46709298885`.
+- **Fixes Applied**:
+  - **Boxed Integer Unboxing Guard (`ExpressiveSkinModel.java`)**: Fixed ternary auto-unboxing NPE at `applySnapshotOverrides` (`snap.useCustomColors ? Integer.valueOf(keyText) : st.textColor`) when `st.textColor` is `null` (e.g., `material.json` styles inheriting default text color).
+  - **Settings Access Baseline (`gboard-settings-access-baseline.properties`)**: Recorded pre-existing fork UI settings store `emojifont/GboardEmojiFontSettings.java=2`.
+  - **Settings Search Index (`GboardSettingsSearchIndexData.java`)**: Inserted pre-existing fork `GboardEmojiFontSettingsFeature` at path `28` with its 4 searchable string resources (`gboard_patches_emoji_font_*`) and shifted `28..43` -> `29..44`.
+  - **SoftKey Product Catalog Contract (`GboardPortProductCatalogContractTest.kt`)**: Registered `expressive_keyboard` (`GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD`, `gboardExpressiveKeyboardSoftKeyPatch`) in `SOFT_KEY_FEATURE_CONTRACTS` and updated expected SoftKey feature/contribution counts (`9` -> `10`, `12` -> `13`).
+- **Files Modified**:
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/ExpressiveSkinModel.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/search/GboardSettingsSearchIndexData.java`
+  - `extensions/extension/src/test/resources/gboard-settings-access-baseline.properties`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPortProductCatalogContractTest.kt`
+  - `Version.md` (Appended)
+- **Status**: In Progress (Fixes Committed; Remote CI Verification Queued)

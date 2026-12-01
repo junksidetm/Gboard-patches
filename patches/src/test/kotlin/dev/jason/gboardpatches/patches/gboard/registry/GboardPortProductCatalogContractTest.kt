@@ -15,6 +15,7 @@ import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCurs
 import dev.jason.gboardpatches.patches.gboard.features.emojifont.gboardEmojiFontPatch
 import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSizeFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.englishqwerty.gboardEnglishQwertySoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardDeviceIntelligenceFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardGrammarCheckerFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.featureflags.gboardInlineSuggestionsFlagValuePatch
@@ -420,9 +421,9 @@ class GboardPortProductCatalogContractTest {
         val byFeatureId = features().associateBy { feature -> feature["feature_id"].asString }
         val registrations = GboardPublishedPatchCatalog.morpheRegistrations
 
-        assertEquals(9, SOFT_KEY_FEATURE_CONTRACTS.size)
+        assertEquals(10, SOFT_KEY_FEATURE_CONTRACTS.size)
         assertEquals(
-            12,
+            13,
             features().sumOf { feature ->
                 feature.getAsJsonArray("contributions").count { contribution ->
                     contribution.asJsonObject["anchor_family_id"].asString == "soft_key_bind"
@@ -887,6 +888,13 @@ class GboardPortProductCatalogContractTest {
                 gboardEnglishQwertySoftKeyPatch,
                 "gboardEnglishQwertySoftKeyPatch",
                 FEATURE_ROOT + "englishqwerty/GboardEnglishQwertySoftKeyPatch.kt",
+            ),
+            SoftKeyFeatureContract(
+                "expressive_keyboard",
+                GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
+                gboardExpressiveKeyboardSoftKeyPatch,
+                "gboardExpressiveKeyboardSoftKeyPatch",
+                FEATURE_ROOT + "expressivekeyboard/GboardExpressiveKeyboardPatch.kt",
             ),
             SoftKeyFeatureContract(
                 "g_logo_on_spacebar",

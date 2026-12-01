@@ -669,7 +669,7 @@ public final class ExpressiveSkinModel {
             }
             nextStyles.put(entry.getKey(), new KeyStyle(
                     st.material, st.shape, fill, st.pressedFill,
-                    snap.useCustomColors ? keyText : st.textColor,
+                    snap.useCustomColors ? Integer.valueOf(keyText) : st.textColor,
                     st.pressedTextColor, st.borderColor, bw, borderStyle,
                     snap.fontStyle == ExpressiveConfig.FontStyle.DOT_MATRIX ? LabelEffect.DOTS : st.labelEffect,
                     snap.keyCornerDp, st.pressedRadiusDp, st.shadowDp, st.glowColor, st.glowRadiusDp,
