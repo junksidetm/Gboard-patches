@@ -2133,3 +2133,37 @@
   - `.github/workflows/upstream-sync.yml`
   - `Version.md` (Appended)
 - **Status**: 100% (Merged & Invariants Certified; Remote CI Verification Pending)
+
+## [2026-12-01 23:05:00 IST] - Expressive Keyboard Full Integration (v4.6.0) & Unit Test CI Workflow
+- **Action**: Ported `Expressive-Keyboard` (`junksidetm/Expressive-Keyboard`, forked from `kotlalipopus/Expressive-Keyboard`) features, styles, shapes, shaders, audio/haptics, OpenGL ES overlay, and QuickJS mod engine into `Gboard-patches` as a top-level toggleable **Expressive Keyboard** feature + Hub Page (`v4.6.0`), and added `.github/workflows/ci-tests.yml` for remote Gradle unit-test verification.
+- **Implementation Summary**:
+  - **Bundled Assets & Build Integration**: Copied all 17 built-in skins/JS mods plus `plugin-bridge.js` and `prelude-extra.js` into `extensions/extension/expressive-plugins/` and added `generateExpressivePluginsPayload` in `extensions/extension/build.gradle.kts` to generate `ExpressiveBuiltInPluginData.java`.
+  - **Runtime & Rendering (`extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/`)**:
+    - `ExpressiveConfig.java` & `ExpressiveSettings.java`: Persistent configuration for 9 Design Styles, 36 Material 3 Expressive shapes, 7 press animations, theme mode, Material You, custom colors, photo/video backdrops, fonts, synthesized sounds, haptic profiles, AGSL Liquid Glass optics, particles, OpenGL ES overlay, tilt parallax, per-skin options, and JSON backup/restore.
+    - `ExpressiveShapesPath.java` & `ExpressiveSkinModel.java` & `ExpressiveKeyDrawable.java`: Geometric paths for all 36 shapes, skin JSON/option/knob parser, and custom key `Drawable` supporting AGSL `RuntimeShader` refraction (API 33+) with API 26–32 fallback, Neumorphism, Minecraft bevels, Nothing dot-matrix/dotted borders, and pattern tiles.
+    - `ExpressiveAudioHapticsEngine.java` & `ExpressiveFontManager.java`: Synthesized WAV key sounds (`Soft`, `Bubble`, `Wood`, `Mechanical`, `Glass`) via `SoundPool`, custom audio playback, haptic waveforms, custom `.ttf`/`.otf` fonts, and dot-matrix label shaders.
+    - `ExpressiveOverlayView.java`, `ExpressiveGlOverlayView.java`, `ExpressivePluginManager.java`, `ExpressivePluginScriptEngine.java`, `ExpressiveKeyboardRuntime.java`: Touch trails, spark particles, OpenGL ES 2.0 `TextureView` shader overlay, `.json`/`.js`/`.zip` plugin importer, QuickJS sandbox execution over `QuickJsNgBridge`, and lifecycle/SoftKey delegation taking priority over Frosted Glass and Rounded Keyboard when enabled.
+  - **Settings Hub UI**: Registered `GboardExpressiveKeyboardFeature` at top of `GboardPatchesSettingsFeatureRegistry` with inline split-navigation master toggle, `ExpressiveStyleCarouselView`, and 7 dedicated sub-pages in `ExpressiveSettingsSubPages.java`.
+  - **Morphe Patch & Catalog**: Added `GboardExpressiveKeyboardFeatureMarkerPatch.kt`, `GboardExpressiveKeyboardPatch.kt`, `EXPRESSIVE_KEYBOARD` SoftKey family feature, `RuntimeAbi` binding, `gboardExpressiveKeyboardPatch` registry entry, updated `gboard-port-product-catalog.json` + `.sha256`, and added `GboardExpressiveKeyboardTest.java` and `GboardExpressiveKeyboardPatchShapeTest.kt`.
+- **Verification**:
+  - Updated `gradle.properties` and `patches-bundle.json` to `4.6.0`.
+  - Pending remote CI verification via `ci-tests.yml` and `release.yml`.
+- **Files Modified / Added**:
+  - `extensions/extension/expressive-plugins/*` (19 files)
+  - `extensions/extension/build.gradle.kts`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/*` (12 files)
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/frostedglass/GboardFrostedGlassLifecycleRuntime.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/frostedglass/GboardFrostedGlassRuntime.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/roundedkeyboard/GboardRoundedKeyboardRuntime.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/*` (Contract, Activity, Availability, Registry)
+  - `extensions/extension/src/main/settings-text/values*/gboard_settings_strings.xml`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/expressivekeyboard/*` (2 files)
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilyComposer.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/runtimeabi/RuntimeAbi.kt`
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.json` & `.sha256`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/features/expressivekeyboard/GboardExpressiveKeyboardPatchShapeTest.kt`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPortProductCatalogContractTest.kt`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/expressive/GboardExpressiveKeyboardTest.java`
+  - `.github/workflows/ci-tests.yml`, `gradle.properties`, `patches-bundle.json`, `Version.md` (Appended)
+- **Status**: 95% (Implemented; Remote CI Verification & Mirror Sync Pending)

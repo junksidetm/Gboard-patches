@@ -1067,4 +1067,8 @@
     <string name="gboard_patches_emoji_font_preview_sample">字型範例</string>
     <string name="gboard_patches_emoji_font_error_title">自訂 Emoji 字型無法使用</string>
     <string name="gboard_patches_emoji_font_error_summary">自訂 Emoji 字型設定畫面載入失敗。</string>
+    <string name="gboard_patches_expressive_title">Expressive Keyboard</string>
+    <string name="gboard_patches_expressive_summary">Material 3 Expressive 主題風格、液態玻璃、按鍵形狀、物理動效、音效與 JS 模組</string>
+    <string name="gboard_patches_expressive_enable_title">啟用 Expressive Keyboard</string>
+    <string name="gboard_patches_expressive_enable_summary">以 Expressive 風格、形狀、著色器、音效與外掛程式自訂 Gboard（開啟時優先於毛玻璃效果）</string>
 </resources>

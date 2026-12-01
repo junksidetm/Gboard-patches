@@ -4160,9 +4160,22 @@ public final class GboardPatchesSettingsActivity extends Activity
                             feature.getEntrySummary(),
                             true,
                             () -> feature.openRootEntry(host));
+            GboardPatchesSettingsContract.RowDecoration decoration =
+                    new GboardPatchesSettingsContract.RowDecoration();
+            boolean hasDecoration = false;
             if (feature.getEntryIcon() != GboardPatchesIcons.NONE) {
-                navigationRow.setDecoration(new GboardPatchesSettingsContract.RowDecoration()
-                        .leadingIcon(feature.getEntryIcon(), feature.getEntryTone()));
+                decoration.leadingIcon(feature.getEntryIcon(), feature.getEntryTone());
+                hasDecoration = true;
+            }
+            if (feature.hasRootEntryToggle()) {
+                GboardFeatureEntryState state = GboardFeatureEntryState.inspect(feature, host);
+                if (state.getMasterToggle() != null) {
+                    decoration.entryToggle(state.getMasterToggle());
+                    hasDecoration = true;
+                }
+            }
+            if (hasDecoration) {
+                navigationRow.setDecoration(decoration);
             }
             featureRows.add(navigationRow);
         }

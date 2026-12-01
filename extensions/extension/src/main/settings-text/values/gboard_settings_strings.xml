@@ -1067,4 +1067,8 @@
     <string name="gboard_patches_emoji_font_preview_sample">Sample Glyphs</string>
     <string name="gboard_patches_emoji_font_error_title">Custom Emoji Font unavailable</string>
     <string name="gboard_patches_emoji_font_error_summary">The custom emoji font settings screen failed to load.</string>
+    <string name="gboard_patches_expressive_title">Expressive Keyboard</string>
+    <string name="gboard_patches_expressive_summary">Material 3 Expressive styles, Liquid Glass, shapes, physics, sounds &amp; JS mods</string>
+    <string name="gboard_patches_expressive_enable_title">Enable Expressive Keyboard</string>
+    <string name="gboard_patches_expressive_enable_summary">Transforms Gboard with Expressive styles, shapes, shaders, audio &amp; plugins (takes priority over Frosted Glass while on)</string>
 </resources>

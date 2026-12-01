@@ -124,6 +124,8 @@ val generatedQuickJsPayloadDir = layout.buildDirectory.dir(
     "generated/source/quickJsPayload/java"
 )
 val generatedSpacebarImageDir = layout.buildDirectory.dir("generated/source/spacebarImage/java")
+val expressivePluginsSourceDir = layout.projectDirectory.dir("expressive-plugins")
+val generatedExpressivePluginsDir = layout.buildDirectory.dir("generated/source/expressivePlugins/java")
 val settingsTextDir = layout.projectDirectory.dir("src/main/settings-text")
 val generatedSettingsTextResDir = layout.buildDirectory.dir(
     "generated/settingsText/res"
@@ -169,6 +171,7 @@ android {
     sourceSets.named("main") {
         java.directories.add(generatedQuickJsPayloadDir.get().asFile.absolutePath)
         java.directories.add(generatedSpacebarImageDir.get().asFile.absolutePath)
+        java.directories.add(generatedExpressivePluginsDir.get().asFile.absolutePath)
         java.directories.add(generatedSettingsTextJavaDir.get().asFile.absolutePath)
         java.directories.add(generatedLanFtpMessagesJavaDir.get().asFile.absolutePath)
         java.directories.add(generatedCustomThemeBindingsJavaDir.get().asFile.absolutePath)
@@ -911,8 +914,66 @@ val generateCustomThemeVersionBindings = tasks.register("generateCustomThemeVers
     }
 }
 
+val generateExpressivePluginsPayload = tasks.register("generateExpressivePluginsPayload") {
+    val sourceDir = expressivePluginsSourceDir
+    val outputFile = generatedExpressivePluginsDir.map { directory ->
+        directory.file(
+            "dev/jason/gboardpatches/extension/expressive/ExpressiveBuiltInPluginData.java"
+        )
+    }
+    inputs.dir(sourceDir)
+    outputs.file(outputFile)
+    doLast {
+        val dir = sourceDir.asFile
+        val files = (dir.listFiles() ?: emptyArray())
+            .filter { it.isFile && (it.name.endsWith(".json") || it.name.endsWith(".js")) }
+            .sortedBy { it.name }
+        require(files.isNotEmpty()) { "Missing Expressive Keyboard built-in plugins in $dir" }
+        val entriesCode = files.joinToString("\n") { file ->
+            val b64 = Base64.getEncoder().encodeToString(file.readBytes())
+            val chunks = (0 until b64.length step 8192).map { i ->
+                "\"${b64.substring(i, minOf(i + 8192, b64.length))}\""
+            }.joinToString(" + ")
+            "        PLUGINS.put(\"${file.name}\", $chunks);"
+        }
+        val output = outputFile.get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(
+            """
+            package dev.jason.gboardpatches.extension.expressive;
+
+            import java.nio.charset.StandardCharsets;
+            import java.util.Base64;
+            import java.util.Collections;
+            import java.util.LinkedHashMap;
+            import java.util.Map;
+
+            public final class ExpressiveBuiltInPluginData {
+                private static final Map<String, String> PLUGINS = new LinkedHashMap<>();
+                static {
+            $entriesCode
+                }
+
+                private ExpressiveBuiltInPluginData() { }
+
+                public static Map<String, String> allEncoded() {
+                    return Collections.unmodifiableMap(PLUGINS);
+                }
+
+                public static String readUtf8(String fileName) {
+                    String encoded = PLUGINS.get(fileName);
+                    if (encoded == null) return null;
+                    return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+                }
+            }
+            """.trimIndent()
+        )
+    }
+}
+
 tasks.named("preBuild") {
     dependsOn(generateSpacebarImage)
+    dependsOn(generateExpressivePluginsPayload)
     dependsOn(generateQuickJsNativePayload)
     dependsOn(generateSettingsText)
     dependsOn(generateLanFtpMessageResource)

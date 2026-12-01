@@ -1394,7 +1394,7 @@ public final class GboardFrostedGlassRuntime {
         if (state.localBlurView != null) state.localBlurView.invalidate();
     }
 
-    private static void disable(Window window) {
+    static void disable(Window window) {
         State state;
         synchronized (STATES) {
             state = STATES.remove(window);

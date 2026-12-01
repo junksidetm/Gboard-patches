@@ -101,6 +101,13 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.EMOJI_FONT_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    EXPRESSIVE_KEYBOARD(
+        beforeOrder = null,
+        afterOrder = 550,
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.EXPRESSIVE_KEYBOARD_RUNTIME_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>

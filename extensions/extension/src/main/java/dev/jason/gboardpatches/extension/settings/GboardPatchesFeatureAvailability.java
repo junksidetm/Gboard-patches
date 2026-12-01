@@ -61,6 +61,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.emoji_size";
     public static final String FEATURE_CUSTOM_EMOJI_FONT =
             "dev.jason.gboardpatches.feature.custom_emoji_font";
+    public static final String FEATURE_EXPRESSIVE_KEYBOARD =
+            "dev.jason.gboardpatches.feature.expressive_keyboard";
     public static final String FEATURE_CURSOR_TRACKPAD =
             "dev.jason.gboardpatches.feature.cursor_trackpad";
     public static final String FEATURE_ACCESS_POINTS_MENU_STYLE =

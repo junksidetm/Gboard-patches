@@ -46,6 +46,8 @@ import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSize
 import dev.jason.gboardpatches.patches.gboard.features.emojisize.gboardEmojiSizeFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.emojifont.gboardEmojiFontFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.emojifont.gboardEmojiFontPatch
+import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardFeatureMarkerPatch
+import dev.jason.gboardpatches.patches.gboard.features.expressivekeyboard.gboardExpressiveKeyboardSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.frostedglass.gboardFrostedGlassFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.frostedglass.gboardFrostedGlassLifecyclePatch
 import dev.jason.gboardpatches.patches.gboard.features.webclipboard.gboardWebClipboardAssetsPatch
@@ -466,6 +468,24 @@ val gboardRoundedKeyboardPanelPatch = gboardPublicResourcePatch(
     dependsOn(
         gboardPatchesSettingsPatch,
         gboardRoundedKeyboardFeatureMarkerPatch,
+    )
+}
+
+@Suppress("unused")
+val gboardExpressiveKeyboardPatch = gboardPublicResourcePatch(
+    featureId = "expressive_keyboard",
+    name = "Expressive Keyboard",
+    description = "為 Gboard 啟用 Expressive Keyboard 全套風格、形狀、玻璃折射、音效與 QuickJS 模組\n" +
+        "Add Expressive Keyboard styles, Material 3 Expressive shapes, AGSL Liquid Glass, sounds, OpenGL shaders, and QuickJS mods to Gboard.",
+    default = true,
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardExpressiveKeyboardFeatureMarkerPatch,
+        gboardFrostedGlassLifecyclePatch,
+        gboardExpressiveKeyboardSoftKeyPatch,
     )
 }
 
