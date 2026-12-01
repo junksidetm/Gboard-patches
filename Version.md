@@ -2111,3 +2111,25 @@
   - `.github/workflows/upstream-sync.yml`
   - `Version.md` (Appended)
 - **Status**: 100% (Completed & Multi-Platform Synced)
+
+## [2026-12-01 22:45:00 IST] - Upstream v4.4.0 & v4.5.0 Sync Resolution, Settings Localization Migration & CI Sync Hardening
+- **Action**: Merged upstream `jasonwu1994/Gboard-patches` `v4.5.0` (`aa6cb2b`) into `main`, migrated custom emoji font localized strings to the new `v4.5.0` per-locale `settings-text` structure, hardened `.github/workflows/upstream-sync.yml` against `GITHUB_TOKEN` workflow-push rejections, certified all 5 fork invariants, and queued remote CI build/release verification.
+- **Root Cause & Operational Resolution**:
+  - `upstream-sync.yml` had been failing daily since `2026-11-22` due to merge conflicts across `GboardAdvancedVoiceStockPolicy.java`, the deleted monolithic `gboard_settings_text.xml`, `patches-bundle.json`, `Constants.kt`, and `gboard-port-product-catalog.sha256`, compounded by GitHub rejecting `GITHUB_TOKEN` pushes to `automation/sync-upstream` when upstream modified `.github/workflows/release.yml`.
+  - Resolved all 5 merge conflicts while preserving every fork feature and adding upstream `v4.4.0`/`v4.5.0` capabilities (Web Clipboard image sync, 13 settings languages, toolbar editing buttons, Shift+Backspace forward delete, clipboard Select All, Gboard data backup/restore, custom package names, percentage G logo sizing, Rambler Auto Stop, and Frosted Glass fixes).
+  - Migrated the 15 `gboard_patches_emoji_font_*` entries into `extensions/extension/src/main/settings-text/values/gboard_settings_strings.xml` and `values-b+zh+Hant/gboard_settings_strings.xml`, and updated `scripts/verify-invariants.ps1` accordingly.
+  - Hardened `.github/workflows/upstream-sync.yml` to preserve `.github/workflows/` if `GITHUB_TOKEN` hits the GitHub App `workflows` permission guard during automated branch pushes.
+- **Verification**:
+  - Executed `scripts/verify-invariants.ps1`: all 5 critical fork invariants passed 100%.
+  - Zero remaining git merge conflict markers across the repository.
+- **Files Modified**:
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/advancedvoice/GboardAdvancedVoiceStockPolicy.java`
+  - `extensions/extension/src/main/settings-text/values/gboard_settings_strings.xml`
+  - `extensions/extension/src/main/settings-text/values-b+zh+Hant/gboard_settings_strings.xml`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/shared/Constants.kt`
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.sha256`
+  - `patches-bundle.json`
+  - `scripts/verify-invariants.ps1`
+  - `.github/workflows/upstream-sync.yml`
+  - `Version.md` (Appended)
+- **Status**: 100% (Merged & Invariants Certified; Remote CI Verification Pending)
