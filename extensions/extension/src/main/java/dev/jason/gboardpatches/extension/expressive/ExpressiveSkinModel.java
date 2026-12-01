@@ -319,6 +319,9 @@ public final class ExpressiveSkinModel {
     }
 
     public static ParsedSkin resolveForSnapshot(ExpressiveConfig.Snapshot snap, boolean darkTheme) {
+        if (snap == null) {
+            snap = ExpressiveSettings.defaultSnapshot();
+        }
         String skinId = snap.activeSkinId;
         JSONObject skinRoot = loadSkinJson(skinId, darkTheme);
         if (skinRoot == null) {
@@ -326,7 +329,8 @@ public final class ExpressiveSkinModel {
         }
         List<DeclaredOption> options = parseDeclaredOptions(skinRoot);
         JSONObject patched = applyOptionPatches(skinRoot, options, snap.activeSkinOptions);
-        ParsedSkin parsed = parseSkinObject(skinId, snap.designStyle.title, patched, snap);
+        String styleTitle = snap.designStyle != null ? snap.designStyle.title : "Expressive";
+        ParsedSkin parsed = parseSkinObject(skinId, styleTitle, patched, snap);
         return applySnapshotOverrides(parsed, snap);
     }
 
@@ -529,10 +533,16 @@ public final class ExpressiveSkinModel {
         float shadow = (float) jo.optDouble("shadow", mat == SkinMaterial.NEUMORPH ? 7.0 : 0.0);
         Integer glowColor = null;
         float glowRadius = 0f;
-        if (jo.has("glow") && jo.opt("glow") instanceof JSONObject) {
-            JSONObject g = jo.optJSONObject("glow");
-            glowColor = parseColorNullable(g.optString("color"));
-            glowRadius = (float) g.optDouble("radius", 10.0);
+        if (jo.has("glow")) {
+            Object rawGlow = jo.opt("glow");
+            if (rawGlow instanceof JSONObject) {
+                JSONObject g = (JSONObject) rawGlow;
+                glowColor = parseColorNullable(g.optString("color"));
+                glowRadius = (float) g.optDouble("radius", 10.0);
+            } else if (rawGlow instanceof String) {
+                glowColor = parseColorNullable((String) rawGlow);
+                glowRadius = 10f;
+            }
         }
         float inset = (float) jo.optDouble("inset", 0.0);
         float fontScale = (float) jo.optDouble("fontScale", 1.0);

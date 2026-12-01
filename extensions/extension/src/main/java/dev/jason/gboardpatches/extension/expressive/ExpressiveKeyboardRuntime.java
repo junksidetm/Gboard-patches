@@ -45,6 +45,8 @@ import java.util.WeakHashMap;
 
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 
+import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
+
 /** Live Gboard runtime applying Expressive Keyboard styles, shapes, shaders, video/photo backdrops, audio/haptics, and JS mods. */
 public final class ExpressiveKeyboardRuntime {
     private static final String TAG = "ExpressiveRuntime";
@@ -153,9 +155,6 @@ public final class ExpressiveKeyboardRuntime {
         }
         try {
             SharedPreferences prefs = GboardFlagRuntimeContext.preferencesOrNull();
-            if (prefs == null && context != null) {
-                prefs = ExpressiveSettings.preferences(context);
-            }
             ExpressiveConfig.Snapshot snap = ExpressiveSettings.readSnapshot(prefs);
             cachedSnapshot = snap;
             snapshotLoadedAtMs = now;
@@ -365,7 +364,7 @@ public final class ExpressiveKeyboardRuntime {
                 }
                 ExpressivePluginScriptEngine.dispatchEvent(
                         v.getContext(),
-                        ExpressiveSettings.preferences(v.getContext()),
+                        GboardFlagRuntimeContext.preferencesOrNull(),
                         "key",
                         "",
                         v.getLeft() + event.getX(),

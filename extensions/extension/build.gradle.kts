@@ -194,6 +194,15 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showExceptions = true
+        showStackTraces = true
+        showCauses = true
+    }
+}
+
 val generateSpacebarImage = tasks.register("generateSpacebarImage") {
     val imageFile = layout.projectDirectory.file("image-payload/google-g-color.png")
     val outputFile = generatedSpacebarImageDir.map {

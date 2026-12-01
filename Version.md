@@ -2167,3 +2167,30 @@
   - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/expressive/GboardExpressiveKeyboardTest.java`
   - `.github/workflows/ci-tests.yml`, `gradle.properties`, `patches-bundle.json`, `Version.md` (Appended)
 - **Status**: 95% (Implemented; Remote CI Verification & Mirror Sync Pending)
+
+
+## [2026-12-01 23:27:30 IST] - v4.6.0 Capability Wiring & Unit Test Stabilization
+- **Action**: Resolved `:patches:verifyGboardCapabilityWiring` and the 7 `:extensions:extension:testDebugUnitTest` failures reported by CI, and enabled full exception logging for Gradle test runs.
+- **Fixes Applied**:
+  - **Patch Catalog Wiring (`GboardPatchRegistry.kt`)**: Added `gboardExpressiveKeyboardPatch` to `GboardPublishedPatchCatalog.morpheRegistrations`.
+  - **Backup Restore Round-Trip (`ExpressiveSettings.java`)**: Updated `importSettingsJson` so `PREF_KEY_KEY_CORNER_DP` and `PREF_KEY_SHAPE_AMPLITUDE` are stored as `float` while integer expressive preferences are stored as `int`, fixing the `ClassCastException` on `readSnapshot`.
+  - **Direct Boot & Settings Architecture (`ExpressiveKeyboardRuntime.java`, `gboard-settings-access-baseline.properties`)**: Replaced runtime `ExpressiveSettings.preferences(...)` calls with `GboardFlagRuntimeContext.preferencesOrNull()` and recorded `expressive/ExpressiveSettings.java=1` in the reviewed settings access baseline.
+  - **Skin Parser & Neon Glow (`ExpressiveSkinModel.java`)**: Hardened `resolveForSnapshot` against null snapshot/style metadata and added string `"glow"` color parsing in `parseKeyStyle`.
+  - **Settings Search Index (`GboardSettingsSearchIndexData.java`)**: Prepended `GboardExpressiveKeyboardFeature` at path `0` with `gboard_patches_expressive_title` and `gboard_patches_expressive_enable_title`, and shifted existing entry path indices `0..42` -> `1..43`.
+  - **Fork Invariant Test Alignment (`GboardCursorTrackpadPreferenceTest.java`, `GboardFlagGetterFastPathTest.java`)**: Aligned assertions with certified fork defaults (`GboardCursorTrackpadSettings.DEFAULT_ENABLED` and `GboardAiWritingToolsRuntime` universal language tag allowlist).
+  - **Test Diagnostics (`extensions/extension/build.gradle.kts`)**: Configured `TestExceptionFormat.FULL` with exception/cause stacktraces.
+- **Verification**:
+  - `pwsh scripts/verify-invariants.ps1`: all 5 critical fork invariants passed (`exit 0`).
+  - Remote CI verification (`ci-tests.yml` & `release.yml`) queued next.
+- **Files Modified**:
+  - `extensions/extension/build.gradle.kts`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/ExpressiveKeyboardRuntime.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/ExpressiveSettings.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/expressive/ExpressiveSkinModel.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/search/GboardSettingsSearchIndexData.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/cursortrackpad/GboardCursorTrackpadPreferenceTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/flagsettings/GboardFlagGetterFastPathTest.java`
+  - `extensions/extension/src/test/resources/gboard-settings-access-baseline.properties`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt`
+  - `Version.md` (Appended)
+- **Status**: In Progress (Fixes Committed; Remote CI Verification Queued)

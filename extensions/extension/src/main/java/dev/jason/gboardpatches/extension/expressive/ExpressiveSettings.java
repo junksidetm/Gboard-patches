@@ -435,10 +435,17 @@ public final class ExpressiveSettings {
                 String k = keys.next();
                 if (!k.startsWith("pref_expressive_")) continue;
                 Object v = obj.get(k);
-                if (v instanceof Boolean) editor.putBoolean(k, (Boolean) v);
-                else if (v instanceof Integer) editor.putInt(k, (Integer) v);
-                else if (v instanceof Number) editor.putFloat(k, ((Number) v).floatValue());
-                else if (v instanceof String) editor.putString(k, (String) v);
+                if (v instanceof Boolean) {
+                    editor.putBoolean(k, (Boolean) v);
+                } else if (v instanceof Number) {
+                    if (PREF_KEY_KEY_CORNER_DP.equals(k) || PREF_KEY_SHAPE_AMPLITUDE.equals(k)) {
+                        editor.putFloat(k, ((Number) v).floatValue());
+                    } else {
+                        editor.putInt(k, ((Number) v).intValue());
+                    }
+                } else if (v instanceof String) {
+                    editor.putString(k, (String) v);
+                }
             }
             return editor.commit();
         } catch (Throwable ignored) {
