@@ -366,13 +366,15 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     """.trimIndent().replace("->\n            ", "->")
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW ->
         emitSoftKeyRuntimeCall(beforeRuntimeCalls.single(), "p0")
-    GboardSoftKeyFamilyFeature.CUSTOM_EMOJI_FONT ->
+    GboardSoftKeyFamilyFeature.CUSTOM_EMOJI_FONT,
+    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD ->
         error("$this has no before-stock contribution")
 }
 
 internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.SPACEBAR_LOGO,
     GboardSoftKeyFamilyFeature.CUSTOM_EMOJI_FONT,
+    GboardSoftKeyFamilyFeature.EXPRESSIVE_KEYBOARD,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,

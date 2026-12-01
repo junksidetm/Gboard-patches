@@ -105,9 +105,9 @@ public final class GboardExpressiveKeyboardFeature
             return new GboardPatchesSettingsContract.Screen(
                     title, badge, title, summary,
                     Collections.emptyList(), sections,
-                    GboardPatchesSettingsContract.RefreshPolicy.STATIC,
-                    GboardPatchesSettingsContract.PanelStyle.STANDARD,
-                    null, true);
+                    GboardPatchesSettingsContract.RefreshPolicy.none(),
+                    GboardPatchesSettingsContract.PanelStyle.FLAT,
+                    null).setMasterToggleFirst(true);
         }
 
         sections.add(new GboardPatchesSettingsContract.Section(
@@ -130,9 +130,9 @@ public final class GboardExpressiveKeyboardFeature
                 title, badge, title,
                 "Active style: " + snap.designStyle.title + " · Shape: " + snap.shapePreset.title,
                 Collections.emptyList(), sections,
-                GboardPatchesSettingsContract.RefreshPolicy.STATIC,
-                GboardPatchesSettingsContract.PanelStyle.STANDARD,
-                null, true);
+                GboardPatchesSettingsContract.RefreshPolicy.none(),
+                GboardPatchesSettingsContract.PanelStyle.FLAT,
+                null).setMasterToggleFirst(true);
     }
 
     private static String textOrFallback(Context context, int resId, String fallback) {

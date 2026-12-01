@@ -433,8 +433,10 @@ public final class ExpressiveSettingsSubPages {
                             true,
                             () -> GboardPatchesSettingsContract.openBinaryDocument(
                                     host, new String[]{"image/*"}, MAX_MEDIA_BYTES,
-                                    (uri, name, bytes) -> {
+                                    doc -> {
                                         try {
+                                            String name = doc != null ? doc.getDisplayName() : null;
+                                            byte[] bytes = doc != null ? doc.getData() : new byte[0];
                                             File f = ExpressiveSettings.importBinaryAsset(
                                                     ctx, "backgrounds",
                                                     name != null ? name : "bg.jpg", bytes);
@@ -472,8 +474,10 @@ public final class ExpressiveSettingsSubPages {
                             true,
                             () -> GboardPatchesSettingsContract.openBinaryDocument(
                                     host, new String[]{"video/*"}, MAX_MEDIA_BYTES,
-                                    (uri, name, bytes) -> {
+                                    doc -> {
                                         try {
+                                            String name = doc != null ? doc.getDisplayName() : null;
+                                            byte[] bytes = doc != null ? doc.getData() : new byte[0];
                                             File f = ExpressiveSettings.importBinaryAsset(
                                                     ctx, "backgrounds",
                                                     name != null ? name : "bg.mp4", bytes);
@@ -544,8 +548,10 @@ public final class ExpressiveSettingsSubPages {
                             () -> GboardPatchesSettingsContract.openBinaryDocument(
                                     host, new String[]{"font/*", "application/x-font-ttf", "*/*"},
                                     MAX_FONT_BYTES,
-                                    (uri, name, bytes) -> {
+                                    doc -> {
                                         try {
+                                            String name = doc != null ? doc.getDisplayName() : null;
+                                            byte[] bytes = doc != null ? doc.getData() : new byte[0];
                                             File f = ExpressiveSettings.importBinaryAsset(
                                                     ctx, "fonts",
                                                     name != null ? name : "custom_font.ttf", bytes);
@@ -642,8 +648,10 @@ public final class ExpressiveSettingsSubPages {
                             "Current: " + customSound, true,
                             () -> GboardPatchesSettingsContract.openBinaryDocument(
                                     host, new String[]{"audio/*", "*/*"}, MAX_FONT_BYTES,
-                                    (uri, name, bytes) -> {
+                                    doc -> {
                                         try {
+                                            String name = doc != null ? doc.getDisplayName() : null;
+                                            byte[] bytes = doc != null ? doc.getData() : new byte[0];
                                             File f = ExpressiveSettings.importBinaryAsset(
                                                     ctx, "sounds",
                                                     name != null ? name : "key_sound.wav", bytes);
@@ -814,8 +822,10 @@ public final class ExpressiveSettingsSubPages {
                                     new String[]{"application/json", "application/zip",
                                             "text/javascript", "application/javascript", "*/*"},
                                     MAX_PLUGIN_BYTES,
-                                    (uri, name, bytes) -> {
+                                    doc -> {
                                         try {
+                                            String name = doc != null ? doc.getDisplayName() : null;
+                                            byte[] bytes = doc != null ? doc.getData() : new byte[0];
                                             ExpressivePluginManager.PluginInfo info =
                                                     ExpressivePluginManager.importPluginBytes(ctx, name, bytes);
                                             ExpressiveSettings.setPluginEnabled(prefs, info.id, true);
