@@ -1114,7 +1114,7 @@ public final class GboardTopRowSwipeSettings {
     }
 
     private static RuntimeSettings unavailableRuntimeSettings() {
-        return new RuntimeSettings(false, false, false, false, "",
+        return new RuntimeSettings(false, false, false, "",
                 defaultJavaScriptRuntimeLimits(),
                 Collections.emptyList());
     }
