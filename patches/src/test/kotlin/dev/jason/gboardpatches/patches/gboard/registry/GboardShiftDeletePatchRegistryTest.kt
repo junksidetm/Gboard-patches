@@ -12,11 +12,6 @@ class GboardShiftDeletePatchRegistryTest {
         assertTrue(gboardShiftDeletePatch.default)
         assertTrue(
             gboardShiftDeletePatch.description.orEmpty().contains(
-                "按住 Shift 再按退格鍵，會刪除游標右邊的字，作用等同電腦鍵盤的 Delete 鍵。",
-            ),
-        )
-        assertTrue(
-            gboardShiftDeletePatch.description.orEmpty().contains(
                 "Hold Shift and press Backspace to delete the character after the cursor, like the Delete key on a computer keyboard.",
             ),
         )

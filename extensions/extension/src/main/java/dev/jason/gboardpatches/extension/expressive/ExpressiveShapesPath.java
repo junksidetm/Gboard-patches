@@ -22,7 +22,12 @@ public final class ExpressiveShapesPath {
             return path;
         }
 
-        boolean useOrganicShape = scope == ExpressiveConfig.ShapeScope.FULL
+        // Organic decorative shapes (cookies, flowers, stars, hearts) belong on accent badges
+        // (mic, menu, square accents), never stretched across regular rectangular typing keys.
+        boolean allowGeometricPreset = preset == ExpressiveConfig.ShapePreset.SQUARE
+                || preset == ExpressiveConfig.ShapePreset.SQUIRCLE
+                || preset == ExpressiveConfig.ShapePreset.PILL;
+        boolean useOrganicShape = (scope == ExpressiveConfig.ShapeScope.FULL && (isAccentKey || allowGeometricPreset))
                 || (scope == ExpressiveConfig.ShapeScope.ACCENTS && isAccentKey);
 
         if (skinShape != null && skinShape != ExpressiveSkinModel.SkinShape.ROUNDED) {
@@ -36,7 +41,10 @@ public final class ExpressiveShapesPath {
                 case SQUIRCLE:
                     return buildSquirclePath(bounds, cornerPx);
                 case WAVY:
-                    return buildStarWavePath(bounds, Math.max(4, waves), amplitudePercent / 100f, false);
+                    if (isAccentKey) {
+                        return buildStarWavePath(bounds, Math.max(4, waves), amplitudePercent / 100f, false);
+                    }
+                    break;
                 default:
                     break;
             }
@@ -112,8 +120,11 @@ public final class ExpressiveShapesPath {
         float cy = bounds.centerY();
         float rx = bounds.width() * 0.5f;
         float ry = bounds.height() * 0.5f;
-        float amp = Math.max(0.02f, Math.min(0.28f, amplitudeFrac * (lobes ? 1.35f : 0.9f)));
-        int steps = Math.max(48, waves * 12);
+        // Clamp aspect stretch on organic waves so slightly rectangular badges stay crisp.
+        float maxRx = ry * 1.35f;
+        if (rx > maxRx) rx = maxRx;
+        float amp = Math.max(0.02f, Math.min(0.20f, amplitudeFrac * (lobes ? 1.35f : 0.9f)));
+        int steps = Math.max(96, waves * 20);
         for (int i = 0; i <= steps; i++) {
             double theta = (2.0 * Math.PI * i) / steps;
             double wave = Math.cos(waves * theta);

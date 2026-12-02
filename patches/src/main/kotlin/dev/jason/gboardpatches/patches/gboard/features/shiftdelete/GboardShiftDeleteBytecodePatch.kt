@@ -12,7 +12,7 @@ import dev.jason.gboardpatches.patches.gboard.shared.runtimeabi.RuntimeCallId
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 
 internal val gboardShiftDeleteBytecodePatch = bytecodePatch(
-    description = "在 IME 輸入事件入口替換 Shift 按住時的 Delete 事件，並在鍵盤根 View 的觸控流清除殘留的 Shift。",
+    description = "Replace Delete events while Shift is held at the IME input handler and clear stale Shift state on root view touch.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)

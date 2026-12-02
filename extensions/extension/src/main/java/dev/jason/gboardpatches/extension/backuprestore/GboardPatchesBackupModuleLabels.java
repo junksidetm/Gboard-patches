@@ -19,7 +19,6 @@ final class GboardPatchesBackupModuleLabels {
             case "gboard-patches.custom-top-row" -> R.string.gboard_patches_top_row_title;
             case "gboard-patches.manual-incognito" -> R.string.gboard_patches_manual_incognito_title;
             case "gboard-patches.settings-homepage" -> R.string.gboard_patches_settings_homepage_title;
-            case "gboard-patches.zhuyin-bottom-row" -> R.string.gboard_patches_zhuyin_bottom_row_title;
             case "gboard-patches.latin-globe" -> R.string.gboard_patches_latin_globe_title;
             case "gboard-patches.lan-ftp" -> R.string.gboard_patches_lan_ftp_title;
             case "gboard-patches.clipboard" -> R.string.gboard_patches_clipboard_title;

@@ -38,7 +38,7 @@ internal const val RAMBLER_AUTO_STOP_SETTER_FINGERPRINT =
  * runtime decides whether the timeout timer gets a new length or a restart.
  */
 internal val gboardRamblerAutoStopPatch = bytecodePatch(
-    description = "Rambler 停止說話後依設定秒數自動結束。",
+    description = "Automatically stop Rambler dictation after the configured silence delay.",
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
     dependsOn(gboardPatchesExtensionCarrierPatch)

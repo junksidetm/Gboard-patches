@@ -40,8 +40,7 @@ internal fun isValidGboardPackageName(value: String?): Boolean {
  */
 internal fun gboardPackageRenameResourcePatch(targetPackage: () -> String) = resourcePatch(
     description =
-        "將套件名稱改成可共存安裝的自訂值，選官方套件名稱時不改；" +
-            "改名時僅支援單一 APK 產物，不可搭配原套件名稱的 split APK。"
+        "Rename the package to a custom co-installable value (unchanged for the official package name); package renaming only supports single-APK outputs."
 ) {
     finalize {
         applyManifestPackageOverride(targetPackage())

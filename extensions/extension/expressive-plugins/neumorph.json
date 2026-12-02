@@ -1,9 +1,9 @@
 {
   "id": "builtin.neumorph",
-  "name": "Неоморфизм",
+  "name": "Neumorphism",
   "version": "4.0",
   "author": "Expressive Keyboard",
-  "description": "Мягкие скульптурные клавиши с деликатным светом, бархатными тенями и тактильным вдавливанием. Светлый и тёмный вариант.",
+  "description": "Soft sculpted keys with delicate highlights, velvety shadows, and tactile press depth. Light and dark variants.",
   "icon": "☁️",
   "skin": {
     "keyboard": {

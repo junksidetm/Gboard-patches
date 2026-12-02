@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  Morphe patches for Gboard with Custom Emoji TTF font support, global usability improvements, and Taiwan-focused enhancements.
+  Morphe patches for Gboard with Custom Emoji TTF font support and global usability enhancements.
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 ## Overview
 
-Gboard Patches is a public Morphe source for a curated set of Gboard enhancements, including both global usability improvements and Taiwan-focused features for local input habits and day-to-day use.
+Gboard Patches is a public Morphe source for a curated set of Gboard enhancements and global usability improvements for day-to-day use.
 
 ## Included Patches
 
@@ -83,7 +83,7 @@ Import custom ZIP themes and beautiful themes from the official Rboard repositor
 <details>
   <summary><code>Long-Press Editing Shortcuts</code></summary>
 
-  Add Select all, Undo, Copy, Cut, Paste, and Redo long-press shortcuts to English QWERTY and Zhuyin, with an optional globe-key drag gesture that follows the same physical key positions across supported alphabet layouts.
+  Add Select all, Undo, Copy, Cut, Paste, and Redo long-press shortcuts to English QWERTY, with an optional globe-key drag gesture that follows the same physical key positions across supported alphabet layouts.
 </details>
 
 <details>
@@ -306,28 +306,6 @@ Shows a dismiss button in the proactive suggestions bar.
   <summary><code>Package Rename</code></summary>
 
   Rename the package to a configurable name (default <code>dev.jason.com.google.android.inputmethod.latin</code>) and allow a custom app name so it can be installed alongside the official Gboard.
-</details>
-
-### Taiwan-focused Features
-
-Features tailored to Traditional Chinese and Zhuyin input workflows.
-
-<details>
-  <summary><code>Zhuyin Slide Input</code></summary>
-
-  On the Zhuyin keyboard, swipe up or down to enter English letters without switching to another keyboard layout.
-</details>
-
-<details>
-  <summary><code>Zhuyin Quick Traditional/Simplified Toggle</code></summary>
-
-  Swipe up on the Zhuyin <code>ㄥ</code> key to quickly toggle between Traditional and Simplified Chinese.
-</details>
-
-<details>
-  <summary><code>Zhuyin Bottom Row Key Sizes</code></summary>
-
-  Adjusts the seven bottom-row slot sizes on the Zhuyin keyboard, including <code>?123</code>, <code>，</code>, the globe key, space, <code>ㄦ</code>, backspace, and the IME action key.
 </details>
 
 ## Install

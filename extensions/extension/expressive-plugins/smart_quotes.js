@@ -1,10 +1,10 @@
 /* @plugin
 {
   "id": "builtin.smart-quotes",
-  "name": "Ёлочки «»",
+  "name": "Guillemets «»",
   "version": "1.1",
   "author": "Expressive Keyboard",
-  "description": "Мод: кавычка \" сама становится « или » — в зависимости от того, открываете вы цитату или закрываете. Пример события key.",
+  "description": "Plugin: straight quotes \" automatically become opening « or closing » quotes depending on context. Key event example.",
   "icon": "«»",
   "permissions": ["read_text"],
   "enabledByDefault": false
@@ -14,9 +14,7 @@
 kb.on("key", function (e) {
   if (e.text !== "\"") return;
   var before = kb.textBefore(1);
-  // Закрывающая — после буквы, цифры, конца фразы или уже открытой кавычки:
-  // «слово" → «слово», «" → «», (текст)" → (текст)». Иначе открывающая.
-  // Раньше « и „ считались началом фразы, и две кавычки подряд давали «« вместо «».
+  // Closing quote after a letter, digit, punctuation, or opening quote; otherwise opening.
   var letter = before !== "" && before.toLowerCase() !== before.toUpperCase();
   var closing = letter || /[0-9.,!?;:…)\]]$/.test(before) || before === "«" || before === "„" || before === "“";
   return closing ? "»" : "«";

@@ -27,9 +27,6 @@ import dev.jason.gboardpatches.patches.gboard.features.longpressquickactions.gbo
 import dev.jason.gboardpatches.patches.gboard.features.spacebarlogo.gboardSpacebarLogoSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipeSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.writingtools.gboardAiWritingToolsFlagValuePatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyinbottomrow.gboardZhuyinBottomRowWeightSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyinslide.gboardZhuyinSlideSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.shared.GboardFlagFamilyFeature
 import dev.jason.gboardpatches.patches.gboard.shared.GboardSoftKeyFamilyFeature
 import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardTargetAdmission
@@ -189,26 +186,12 @@ class GboardPortProductCatalogContractTest {
                 }
         }.toSet()
 
-        assertEquals(243, authoritativeKeys.size)
+        assertEquals(238, authoritativeKeys.size)
         assertEquals(authoritativeKeys, requiredKeys)
         assertEquals(
             authoritativeKinds,
             bindingContracts.filterKeys { binding -> binding in authoritativeKeys },
         )
-    }
-
-    @Test
-    fun zhuyinBottomRowDeclaresOnlyAfterBindResolvedByTheComposer() {
-        val bottomRow = features().single { feature ->
-            feature["feature_id"].asString == "zhuyin_bottom_row_key_sizes"
-        }.getAsJsonArray("contributions").map { it.asJsonObject }
-        assertEquals(1, bottomRow.size)
-        val after = bottomRow.single { it["phase"].asString == "after_stock" }
-        assertEquals(300, after["order"].asInt)
-        assertEquals(listOf("ZHUYIN_BOTTOM_ROW_WEIGHT_RUNTIME_AFTER_SOFT_KEY_BOUND"),
-            after.getAsJsonArray("runtime_calls").map { it.asString })
-        assertEquals(listOf("soft_key_bind", "soft_key_metadata_type"),
-            after.getAsJsonArray("required_bindings").map { it.asString })
     }
 
     @Test
@@ -261,42 +244,6 @@ class GboardPortProductCatalogContractTest {
             ),
             topRowGesture.getAsJsonArray("runtime_calls").map { it.asString },
         )
-
-        val toggleContributions = byFeatureId
-            .getValue("zhuyin_quick_traditional_simplified_toggle")
-            .getAsJsonArray("contributions")
-            .map { it.asJsonObject }
-        val toggleGesture = toggleContributions.single {
-            it["anchor_family_id"].asString == "gesture_dispatch"
-        }
-        assertEquals(
-            listOf("ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_MAYBE_TOGGLE"),
-            toggleGesture.getAsJsonArray("runtime_calls").map { it.asString },
-        )
-        assertEquals(
-            setOf(
-                "gesture_dispatch",
-                "gesture_dispatcher_type",
-                "gesture_stock_delegate_field",
-                "gesture_stock_dispatch",
-            ),
-            toggleGesture.getAsJsonArray("required_bindings").map { it.asString }.toSet(),
-        )
-
-        val popup = toggleContributions.single {
-            it["contribution_id"].asString ==
-                "zhuyin_quick_traditional_simplified_toggle.popup"
-        }
-        assertEquals("dedicated_bytecode", popup["anchor_family_id"].asString)
-        assertEquals(
-            listOf("zhuyin_toggle_popup_action", "zhuyin_toggle_popup_target", "zhuyin_toggle_preference_factory",
-                "zhuyin_toggle_preference_write", "zhuyin_toggle_reset"),
-            popup.getAsJsonArray("required_bindings").map { it.asString },
-        )
-        assertEquals(
-            listOf("ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_PATCH_POPUP_ACTION"),
-            popup.getAsJsonArray("runtime_calls").map { it.asString },
-        )
     }
 
     @Test
@@ -324,7 +271,6 @@ class GboardPortProductCatalogContractTest {
                 "long_press_editing_shortcuts.pointer" to
                     lifecycle,
                 "swipeable_custom_top_row.pointer" to lifecycle,
-                "zhuyin_slide_input.pointer" to lifecycle,
             ),
             pointerBindingsByContribution,
         )
@@ -347,10 +293,6 @@ class GboardPortProductCatalogContractTest {
                     "TOP_ROW_SWIPE_RUNTIME_MAYBE_ARM_AND_RESOLVE_TOP_ROW_OWNER",
                     "TOP_ROW_SWIPE_RUNTIME_FINISH_SWIPE_SESSION",
                     "TOP_ROW_SWIPE_RUNTIME_CLEAR_SWIPE_SESSION",
-                ),
-                "zhuyin_slide_input.pointer" to listOf(
-                    "ZHUYIN_SLIDE_RUNTIME_MAYBE_CAPTURE_AND_SHOULD_SUPPRESS_RETARGET",
-                    "ZHUYIN_SLIDE_RUNTIME_CLEAR_POINTER_STATE",
                 ),
             ),
             pointerRuntimeCallsByContribution,
@@ -421,9 +363,9 @@ class GboardPortProductCatalogContractTest {
         val byFeatureId = features().associateBy { feature -> feature["feature_id"].asString }
         val registrations = GboardPublishedPatchCatalog.morpheRegistrations
 
-        assertEquals(10, SOFT_KEY_FEATURE_CONTRACTS.size)
+        assertEquals(7, SOFT_KEY_FEATURE_CONTRACTS.size)
         assertEquals(
-            13,
+            9,
             features().sumOf { feature ->
                 feature.getAsJsonArray("contributions").count { contribution ->
                     contribution.asJsonObject["anchor_family_id"].asString == "soft_key_bind"
@@ -715,9 +657,6 @@ class GboardPortProductCatalogContractTest {
             "swipeable_custom_top_row" to "version-sensitive",
             "use_bluetooth_microphone" to "version-sensitive",
             "web_clipboard" to "version-sensitive",
-            "zhuyin_bottom_row_key_sizes" to "version-sensitive",
-            "zhuyin_quick_traditional_simplified_toggle" to "version-sensitive",
-            "zhuyin_slide_input" to "version-sensitive",
         )
         val FLAG_FEATURE_CONTRACTS = listOf(
             FlagFeatureContract(
@@ -917,28 +856,6 @@ class GboardPortProductCatalogContractTest {
                 gboardTopRowSwipeSoftKeyPatch,
                 "gboardTopRowSwipeSoftKeyPatch",
                 FEATURE_ROOT + "toprowswipe/GboardTopRowSwipeSoftKeyPatch.kt",
-            ),
-            SoftKeyFeatureContract(
-                "zhuyin_bottom_row_key_sizes",
-                GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
-                gboardZhuyinBottomRowWeightSoftKeyPatch,
-                "gboardZhuyinBottomRowWeightSoftKeyPatch",
-                FEATURE_ROOT + "zhuyinbottomrow/GboardZhuyinBottomRowWeightSoftKeyPatch.kt",
-            ),
-            SoftKeyFeatureContract(
-                "zhuyin_quick_traditional_simplified_toggle",
-                GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
-                gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch,
-                "gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch",
-                FEATURE_ROOT + "zhuyintraditionalsimplifiedtoggle/" +
-                    "GboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch.kt",
-            ),
-            SoftKeyFeatureContract(
-                "zhuyin_slide_input",
-                GboardSoftKeyFamilyFeature.ZHUYIN_SLIDE,
-                gboardZhuyinSlideSoftKeyPatch,
-                "gboardZhuyinSlideSoftKeyPatch",
-                FEATURE_ROOT + "zhuyinslide/GboardZhuyinSlideSoftKeyPatch.kt",
             ),
         )
     }

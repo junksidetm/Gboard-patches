@@ -9,7 +9,7 @@ import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
  * settings, which is always visible to itself, so no package visibility entries are added.
  */
 internal val gboardDeveloperOptionsFeatureMarkerPatch = resourcePatch(
-    description = "標記 Developer options feature 已被打入 target APK"
+    description = "Mark the Developer options feature as applied to the target APK."
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 

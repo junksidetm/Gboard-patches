@@ -32,9 +32,10 @@ public class GboardFloatingWebSearchAccessPointLabelTest {
         GboardPatchesSettings.setStorage(null);
     }
 
-    @Test public void labelFollowsThePatchesLanguage() {
+    @Test public void labelAlwaysResolvesToEnglish() {
         useLanguage("zh-Hant");
-        assertEquals("懸浮搜尋", GboardFloatingWebSearchAccessPointContribution.label(context));
+        assertEquals(GboardFloatingWebSearchAccessPointContribution.ENGLISH_LABEL,
+                GboardFloatingWebSearchAccessPointContribution.label(context));
         useLanguage("en");
         assertEquals(GboardFloatingWebSearchAccessPointContribution.ENGLISH_LABEL,
                 GboardFloatingWebSearchAccessPointContribution.label(context));

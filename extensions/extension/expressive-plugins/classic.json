@@ -1,9 +1,9 @@
 {
   "id": "builtin.classic",
-  "name": "Классика",
+  "name": "Classic",
   "version": "2.1",
   "author": "Expressive Keyboard",
-  "description": "Привычная нейтральная клавиатура: белые клавиши на сером фоне, синий Enter, лёгкая тень. Без цветов Material You, в светлой и тёмной теме.",
+  "description": "Familiar neutral keyboard: white keys on a gray background, blue Enter key, subtle shadow. Clean light and dark themes without Material You colors.",
   "icon": "⌨️",
   "enabledByDefault": true,
   "skin": {

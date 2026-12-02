@@ -1,9 +1,9 @@
 {
   "id": "builtin.neon",
-  "name": "Неон",
+  "name": "Neon",
   "version": "4.0",
   "author": "Expressive Keyboard",
-  "description": "Бархатный ночной фон с мягким неоновым свечением, кристально-бирюзовые и фиолетовые контуры, объёмный градиентный Enter.",
+  "description": "Velvety night background with soft neon glow, crystal teal and violet outlines, and a volumetric gradient Enter key.",
   "icon": "🌃",
   "skin": {
     "keyboard": {

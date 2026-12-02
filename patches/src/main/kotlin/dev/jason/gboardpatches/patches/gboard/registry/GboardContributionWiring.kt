@@ -35,11 +35,6 @@ import dev.jason.gboardpatches.patches.gboard.features.spacebarlogo.gboardSpaceb
 import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipeGesturePatch
 import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipePointerPatch
 import dev.jason.gboardpatches.patches.gboard.features.toprowswipe.gboardTopRowSwipeSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyinslide.gboardZhuyinSlidePointerAnchorPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyinslide.gboardZhuyinSlideSoftKeyPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedToggleGesturePatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedTogglePopupPatch
-import dev.jason.gboardpatches.patches.gboard.features.zhuyintraditionalsimplifiedtoggle.gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch
 
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.languagemodels.gboardLanguageModelCachePatch
@@ -164,28 +159,6 @@ internal object GboardContributionWiring {
             },
             unit("swipeable_custom_top_row.gesture") {
                 arrayOf(gboardTopRowSwipeGesturePatch)
-            },
-        ),
-        "zhuyin_quick_traditional_simplified_toggle" to listOf(
-            unit("zhuyin_quick_traditional_simplified_toggle.gesture") {
-                arrayOf(gboardZhuyinTraditionalSimplifiedToggleGesturePatch)
-            },
-            unit(
-                "zhuyin_quick_traditional_simplified_toggle.soft_key",
-                "zhuyin_quick_traditional_simplified_toggle.soft_key_after",
-            ) {
-                arrayOf(gboardZhuyinTraditionalSimplifiedToggleSoftKeyPatch)
-            },
-            unit("zhuyin_quick_traditional_simplified_toggle.popup") {
-                arrayOf(gboardZhuyinTraditionalSimplifiedTogglePopupPatch)
-            },
-        ),
-        "zhuyin_slide_input" to listOf(
-            unit("zhuyin_slide_input.soft_key") {
-                arrayOf(gboardZhuyinSlideSoftKeyPatch)
-            },
-            unit("zhuyin_slide_input.pointer") {
-                arrayOf(gboardZhuyinSlidePointerAnchorPatch)
             },
         ),
     )

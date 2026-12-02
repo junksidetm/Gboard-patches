@@ -10,7 +10,6 @@ import java.util.Locale;
 public final class GboardSettingsLocaleManager {
     public static final String LANGUAGE_SYSTEM = "system";
     public static final String LANGUAGE_ENGLISH = "en";
-    public static final String LANGUAGE_TRADITIONAL_CHINESE = "zh-Hant";
 
     private GboardSettingsLocaleManager() {
     }
@@ -42,44 +41,10 @@ public final class GboardSettingsLocaleManager {
     }
 
     public static String displayNameForLanguageTag(String languageTag) {
-        if (languageTag == null || languageTag.isEmpty()) {
+        if (languageTag == null || languageTag.isEmpty() || LANGUAGE_ENGLISH.equals(languageTag)) {
             return "English";
         }
-        switch (languageTag) {
-            case "en":
-                return "English";
-            case "zh-Hant":
-                return "\u7e41\u9ad4\u4e2d\u6587";
-            case "zh-Hans":
-                return "\u7b80\u4f53\u4e2d\u6587";
-            case "ja":
-                return "\u65e5\u672c\u8a9e";
-            case "ko":
-                return "\ud55c\uad6d\uc5b4";
-            case "es":
-                return "Espa\u00f1ol";
-            case "pt-BR":
-                return "Portugu\u00eas (Brasil)";
-            case "ru":
-                return "\u0420\u0443\u0441\u0441\u043a\u0438\u0439";
-            case "de":
-                return "Deutsch";
-            case "fr":
-                return "Fran\u00e7ais";
-            case "vi":
-                return "Ti\u1ebfng Vi\u1ec7t";
-            case "id":
-                return "Bahasa Indonesia";
-            case "tr":
-                return "T\u00fcrk\u00e7e";
-            default:
-                Locale locale = Locale.forLanguageTag(languageTag);
-                String name = locale.getDisplayName(locale);
-                if (name == null || name.isEmpty()) {
-                    return languageTag;
-                }
-                return Character.toUpperCase(name.charAt(0)) + name.substring(1);
-        }
+        return "English";
     }
 
     public static String resolveEffectiveLanguageTag(String preferenceValue, Locale deviceLocale) {
@@ -102,40 +67,6 @@ public final class GboardSettingsLocaleManager {
     }
 
     static String matchSupportedLocale(Locale locale) {
-        if (locale == null) {
-            return LANGUAGE_ENGLISH;
-        }
-        String language = canonicalizeLanguage(locale.getLanguage());
-        if (language.isEmpty()) {
-            return LANGUAGE_ENGLISH;
-        }
-        if ("zh".equals(language)) {
-            if (isTraditionalChinese(locale)) {
-                return GboardSettingsTextCatalog.isSupportedLanguageTag(LANGUAGE_TRADITIONAL_CHINESE)
-                        ? LANGUAGE_TRADITIONAL_CHINESE
-                        : LANGUAGE_ENGLISH;
-            }
-            if (GboardSettingsTextCatalog.isSupportedLanguageTag("zh-Hans")) {
-                return "zh-Hans";
-            }
-            return LANGUAGE_ENGLISH;
-        }
-        String country = locale.getCountry();
-        if (country != null && !country.isEmpty()) {
-            String withRegion = language + "-" + country.toUpperCase(Locale.ROOT);
-            if (GboardSettingsTextCatalog.isSupportedLanguageTag(withRegion)) {
-                return withRegion;
-            }
-        }
-        if (GboardSettingsTextCatalog.isSupportedLanguageTag(language)) {
-            return language;
-        }
-        String prefix = language + "-";
-        for (String tag : GboardSettingsTextCatalog.supportedLanguageTags()) {
-            if (tag.startsWith(prefix)) {
-                return tag;
-            }
-        }
         return LANGUAGE_ENGLISH;
     }
 
@@ -181,40 +112,6 @@ public final class GboardSettingsLocaleManager {
             return Locale.ENGLISH;
         }
         return Locale.forLanguageTag(languageTag);
-    }
-
-    private static String canonicalizeLanguage(String language) {
-        if (language == null) {
-            return "";
-        }
-        String lower = language.toLowerCase(Locale.ROOT);
-        if ("in".equals(lower)) {
-            return "id";
-        }
-        if ("iw".equals(lower)) {
-            return "he";
-        }
-        if ("ji".equals(lower)) {
-            return "yi";
-        }
-        return lower;
-    }
-
-    private static boolean isTraditionalChinese(Locale locale) {
-        if (locale == null || !"zh".equalsIgnoreCase(locale.getLanguage())) {
-            return false;
-        }
-        String script = locale.getScript();
-        if ("Hant".equalsIgnoreCase(script)) {
-            return true;
-        }
-        if ("Hans".equalsIgnoreCase(script)) {
-            return false;
-        }
-        String country = locale.getCountry();
-        return "TW".equalsIgnoreCase(country)
-                || "HK".equalsIgnoreCase(country)
-                || "MO".equalsIgnoreCase(country);
     }
 
     private static String normalizePreferenceValue(String value) {

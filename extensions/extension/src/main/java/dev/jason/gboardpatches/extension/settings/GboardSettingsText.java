@@ -8,7 +8,6 @@ import java.util.Locale;
 
 public final class GboardSettingsText {
     private static final String LANGUAGE_ENGLISH = "en";
-    private static final String LANGUAGE_TRADITIONAL_CHINESE = "zh-Hant";
 
     private GboardSettingsText() {
     }
@@ -102,8 +101,6 @@ public final class GboardSettingsText {
         Locale formatLocale;
         if (LANGUAGE_ENGLISH.equals(languageTag) || languageTag == null || languageTag.isEmpty()) {
             formatLocale = Locale.US;
-        } else if (LANGUAGE_TRADITIONAL_CHINESE.equals(languageTag)) {
-            formatLocale = Locale.TRADITIONAL_CHINESE;
         } else {
             formatLocale = Locale.forLanguageTag(languageTag);
         }

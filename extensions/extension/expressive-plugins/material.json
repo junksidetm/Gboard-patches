@@ -3,7 +3,7 @@
   "name": "Material 3 · Google",
   "version": "2.1",
   "author": "Expressive Keyboard",
-  "description": "Клавиатура по гайдлайнам Material 3 от Google, как в Gboard: цвета Material You, клавиши-прямоугольники со скруглением, тональные служебные клавиши, подсказки текстом.",
+  "description": "Google Material 3 Expressive style keyboard like Gboard: Material You dynamic colors, rounded keys, tonal function keys, text hints.",
   "icon": "🟣",
   "enabledByDefault": true,
   "skin": {

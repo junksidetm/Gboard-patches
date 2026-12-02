@@ -73,7 +73,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
                 }
                 return buildAvailableTopRowSwipeSettingsBundle(
                         settings.enabled,
-                        settings.zhuyinEnabled,
                         settings.englishQwertyEnabled,
                         settings.globalJavaScript,
                         settings.javaScriptRuntimeLimits,
@@ -93,7 +92,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
     }
 
     static Bundle buildAvailableTopRowSwipeSettingsBundle(boolean enabled,
-            boolean zhuyinEnabled,
             boolean englishQwertyEnabled,
             String globalJavaScript,
             GboardTopRowSwipeSettings.JavaScriptRuntimeLimits javaScriptRuntimeLimits,
@@ -101,7 +99,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
         return topRowSwipeSettingsBundleFromValues(
                 buildAvailableTopRowSwipeSettingsBundleValues(
                         enabled,
-                        zhuyinEnabled,
                         englishQwertyEnabled,
                         globalJavaScript,
                         javaScriptRuntimeLimits,
@@ -110,7 +107,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
 
     static Map<String, Object> buildAvailableTopRowSwipeSettingsBundleValues(
             boolean enabled,
-            boolean zhuyinEnabled,
             boolean englishQwertyEnabled,
             String globalJavaScript,
             GboardTopRowSwipeSettings.JavaScriptRuntimeLimits javaScriptRuntimeLimits,
@@ -135,8 +131,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
         Map<String, Object> result = new LinkedHashMap<String, Object>();
         result.put(GboardTopRowSwipeSettings.BUNDLE_KEY_TOP_ROW_SWIPE_ENABLED,
                 Boolean.valueOf(enabled));
-        result.put(GboardTopRowSwipeSettings.BUNDLE_KEY_TOP_ROW_SWIPE_ZHUYIN_ENABLED,
-                Boolean.valueOf(zhuyinEnabled));
         result.put(GboardTopRowSwipeSettings
                         .BUNDLE_KEY_TOP_ROW_SWIPE_ENGLISH_QWERTY_ENABLED,
                 Boolean.valueOf(englishQwertyEnabled));
@@ -207,8 +201,6 @@ public final class GboardPatchesSettingsProvider extends ContentProvider {
     private static Bundle unavailableTopRowSwipeSettings() {
         Bundle result = new Bundle();
         result.putBoolean(GboardTopRowSwipeSettings.BUNDLE_KEY_TOP_ROW_SWIPE_ENABLED, false);
-        result.putBoolean(GboardTopRowSwipeSettings.BUNDLE_KEY_TOP_ROW_SWIPE_ZHUYIN_ENABLED,
-                false);
         result.putBoolean(
                 GboardTopRowSwipeSettings
                         .BUNDLE_KEY_TOP_ROW_SWIPE_ENGLISH_QWERTY_ENABLED,

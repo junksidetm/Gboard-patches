@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.extension.expressive;
 
+import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
@@ -18,6 +19,8 @@ import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Looper;
+import android.view.animation.OvershootInterpolator;
 
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -74,6 +77,10 @@ public final class ExpressiveKeyDrawable extends Drawable {
             + "  return half4(col * a, a);\n"
             + "}\n";
 
+    public interface PressStateListener {
+        void onPressStateChanged(boolean pressed);
+    }
+
     private static final ConcurrentHashMap<String, Bitmap> PATTERN_CACHE = new ConcurrentHashMap<>();
     private static volatile Bitmap grainTile;
 
@@ -89,11 +96,20 @@ public final class ExpressiveKeyDrawable extends Drawable {
     private boolean isActionKey;
     private boolean isFuncKey;
     private boolean isSpaceKey;
+    private boolean isSquareAccent;
+    private boolean darkMode;
     private float density = 2.75f;
+    private int stockPadLeft;
+    private int stockPadTop;
+    private int stockPadRight;
+    private int stockPadBottom;
     private float pressProgress;
     private boolean pressedState;
+    private ValueAnimator pressAnimator;
+    private PressStateListener pressStateListener;
     private Bitmap backdropBitmap;
-    private float backdropScale = 1f;
+    private float backdropScaleX = 1f;
+    private float backdropScaleY = 1f;
     private float keyOriginX;
     private float keyOriginY;
     private Object runtimeShader;
@@ -136,11 +152,41 @@ public final class ExpressiveKeyDrawable extends Drawable {
         invalidateSelf();
     }
 
+    public void setStockPadding(int left, int top, int right, int bottom) {
+        this.stockPadLeft = Math.max(0, left);
+        this.stockPadTop = Math.max(0, top);
+        this.stockPadRight = Math.max(0, right);
+        this.stockPadBottom = Math.max(0, bottom);
+    }
+
+    public void setSquareAccent(boolean squareAccent) {
+        this.isSquareAccent = squareAccent;
+    }
+
+    public void setPressStateListener(PressStateListener listener) {
+        this.pressStateListener = listener;
+    }
+
     public void setBackdrop(Bitmap bitmap, float scale, float originX, float originY) {
+        setBackdrop(bitmap, scale, scale, originX, originY, false);
+    }
+
+    public void setBackdrop(Bitmap bitmap, float scaleX, float scaleY,
+            float originX, float originY, boolean darkMode) {
         this.backdropBitmap = bitmap;
-        this.backdropScale = scale > 0f ? scale : 1f;
+        this.backdropScaleX = scaleX > 0f ? scaleX : 1f;
+        this.backdropScaleY = scaleY > 0f ? scaleY : 1f;
         this.keyOriginX = originX;
         this.keyOriginY = originY;
+        this.darkMode = darkMode;
+    }
+
+    public float getKeyOriginX() {
+        return keyOriginX;
+    }
+
+    public float getKeyOriginY() {
+        return keyOriginY;
     }
 
     public void setPressProgress(float progress) {
@@ -161,11 +207,43 @@ public final class ExpressiveKeyDrawable extends Drawable {
         }
         if (pressed != pressedState) {
             pressedState = pressed;
-            pressProgress = pressed ? 1f : 0f;
-            invalidateSelf();
+            if (pressStateListener != null) {
+                pressStateListener.onPressStateChanged(pressed);
+            }
+            animatePressTo(pressed ? 1f : 0f, pressed);
             return true;
         }
         return false;
+    }
+
+    private void animatePressTo(float target, boolean down) {
+        if (pressAnimator != null) {
+            pressAnimator.cancel();
+            pressAnimator = null;
+        }
+        if (Looper.myLooper() == null || snapshot == null
+                || snapshot.pressAnimPreset == ExpressiveConfig.PressAnimPreset.NONE) {
+            pressProgress = target;
+            invalidateSelf();
+            return;
+        }
+        float speedFactor = 100f / Math.max(25, snapshot.animSpeedPercent);
+        long dur = Math.round((down ? 70f : 180f) * speedFactor);
+        ValueAnimator va = ValueAnimator.ofFloat(pressProgress, target);
+        va.setDuration(Math.max(25L, dur));
+        if (!down) {
+            va.setInterpolator(new OvershootInterpolator(
+                    1.1f * (1f - snapshot.pressAnimPreset.damping + 0.3f)));
+        }
+        va.addUpdateListener(anim -> {
+            Object val = anim.getAnimatedValue();
+            if (val instanceof Float f) {
+                pressProgress = Math.max(0f, Math.min(1.15f, f));
+                invalidateSelf();
+            }
+        });
+        pressAnimator = va;
+        va.start();
     }
 
     @Override
@@ -179,16 +257,34 @@ public final class ExpressiveKeyDrawable extends Drawable {
         if (b.width() <= 2 || b.height() <= 2 || style == null || snapshot == null) return;
         if (style.material == ExpressiveSkinModel.SkinMaterial.NONE) return;
 
-        float insetPx = Math.max(1f, style.insetDp * density);
-        keyRect.set(b.left + insetPx, b.top + insetPx, b.right - insetPx, b.bottom - insetPx);
+        float insetPx = style.insetDp * density;
+        boolean hasOuterShadow = style.material == ExpressiveSkinModel.SkinMaterial.NEUMORPH
+                || (style.glowColor != null && style.glowRadiusDp > 0f);
+        float minPad = hasOuterShadow ? Math.max(2f, 2.5f * density) : Math.max(1f, 0.5f * density);
+        float padL = Math.max(Math.max(stockPadLeft, insetPx), minPad);
+        float padT = Math.max(Math.max(stockPadTop, insetPx), minPad);
+        float padR = Math.max(Math.max(stockPadRight, insetPx), minPad);
+        float padB = Math.max(Math.max(stockPadBottom, insetPx), minPad);
+        keyRect.set(b.left + padL, b.top + padT, b.right - padR, b.bottom - padB);
         if (keyRect.width() <= 2f || keyRect.height() <= 2f) return;
 
-        float cornerDp = style.radiusDp != null ? style.radiusDp : snapshot.keyCornerDp;
-        if (pressedState && style.pressedRadiusDp != null) {
-            cornerDp = style.pressedRadiusDp;
+        float minDim = Math.min(keyRect.width(), keyRect.height());
+        float capPx = minDim * 0.36f;
+        float baseCornerDp = style.radiusDp != null ? style.radiusDp : snapshot.keyCornerDp;
+        float restCornerPx = baseCornerDp <= 0.5f ? 0f : Math.min(baseCornerDp * density, capPx);
+        float pressTargetPx;
+        if (style.pressedRadiusDp != null) {
+            pressTargetPx = Math.min(style.pressedRadiusDp * density, minDim * 0.5f);
+        } else if (style.radiusDp != null) {
+            pressTargetPx = restCornerPx;
+        } else {
+            pressTargetPx = isActionKey ? minDim * 0.24f : minDim * 0.5f;
         }
-        float cornerPx = cornerDp * density;
+        float t = Math.max(0f, Math.min(1f, pressProgress));
+        float cornerPx = restCornerPx + (pressTargetPx - restCornerPx) * t;
 
+        boolean organicAccent = isSquareAccent
+                || (style.shape == ExpressiveSkinModel.SkinShape.WAVY && isActionKey);
         Path path = ExpressiveShapesPath.buildKeyPath(
                 snapshot.shapePreset,
                 style.shape,
@@ -196,22 +292,37 @@ public final class ExpressiveKeyDrawable extends Drawable {
                 cornerPx,
                 snapshot.shapeWaves,
                 snapshot.shapeAmplitude,
-                isActionKey,
+                organicAccent,
                 isSpaceKey ? ExpressiveConfig.ShapeScope.NONE : snapshot.shapeScope);
 
-        // Glow or Neumorphism shadows
+        // Glow or Neumorphism shadows clipped neatly within key bounds
         if (style.material == ExpressiveSkinModel.SkinMaterial.NEUMORPH && style.shadowDp > 0f) {
+            canvas.save();
+            canvas.clipRect(b);
             drawNeumorphShadows(canvas, path, style.shadowDp * density);
+            canvas.restore();
         } else if (style.glowColor != null && style.glowRadiusDp > 0f) {
-            effectPaint.reset();
-            effectPaint.setAntiAlias(true);
-            effectPaint.setStyle(Paint.Style.STROKE);
-            effectPaint.setStrokeWidth(Math.max(2f, style.borderWidthDp * density));
-            effectPaint.setColor(style.glowColor);
-            effectPaint.setShadowLayer(style.glowRadiusDp * density, 0f, 0f, style.glowColor);
-            canvas.drawPath(path, effectPaint);
+            float glowIntensity = style.material == ExpressiveSkinModel.SkinMaterial.OUTLINE
+                    ? (0.55f + 0.45f * t) : t;
+            if (glowIntensity > 0.01f) {
+                canvas.save();
+                canvas.clipRect(b);
+                effectPaint.reset();
+                effectPaint.setAntiAlias(true);
+                effectPaint.setStyle(Paint.Style.STROKE);
+                effectPaint.setStrokeWidth(Math.max(1.5f, style.borderWidthDp * density));
+                int gc = ExpressiveConfig.Snapshot.withAlpha(style.glowColor, glowIntensity);
+                effectPaint.setColor(gc);
+                effectPaint.setShadowLayer(Math.min(style.glowRadiusDp * density, 6f * density),
+                        0f, 0f, gc);
+                canvas.drawPath(path, effectPaint);
+                canvas.restore();
+            }
+            fillPaint.clearShadowLayer();
         } else if (style.shadowDp > 0f) {
-            fillPaint.setShadowLayer(style.shadowDp * density, 0f, density * 1.2f, 0x33000000);
+            float blur = Math.min(style.shadowDp * density, 3f * density) * (1f - 0.5f * t);
+            fillPaint.setShadowLayer(Math.max(0.5f, blur), 0f, density * (1f - 0.5f * t),
+                    0x2A000000);
         } else {
             fillPaint.clearShadowLayer();
         }
@@ -223,10 +334,24 @@ public final class ExpressiveKeyDrawable extends Drawable {
         if (style.material == ExpressiveSkinModel.SkinMaterial.GLASS) {
             drawGlassFill(canvas, path, cornerPx, activeFill);
         } else if (style.material == ExpressiveSkinModel.SkinMaterial.BEVEL) {
-            drawBevelFill(canvas, path, activeFill);
+            drawBevelFill(canvas, path, cornerPx, activeFill);
         } else if (style.material != ExpressiveSkinModel.SkinMaterial.OUTLINE) {
-            applyFillPaint(fillPaint, activeFill, keyRect);
+            applyFillPaint(fillPaint, style.fill, keyRect);
             canvas.drawPath(path, fillPaint);
+            if (t > 0.01f && style.pressedFill != null) {
+                applyFillPaint(fillPaint, style.pressedFill, keyRect);
+                fillPaint.setAlpha(Math.min(255, Math.round(255 * t)));
+                canvas.drawPath(path, fillPaint);
+                fillPaint.setAlpha(255);
+            }
+            if (style.material == ExpressiveSkinModel.SkinMaterial.NEUMORPH && style.borderWidthDp <= 0f) {
+                drawNeumorphEdge(canvas, path, t);
+            }
+        } else if (t > 0.01f && style.pressedFill != null) {
+            applyFillPaint(fillPaint, style.pressedFill, keyRect);
+            fillPaint.setAlpha(Math.min(255, Math.round(255 * 0.4f * t)));
+            canvas.drawPath(path, fillPaint);
+            fillPaint.setAlpha(255);
         }
 
         // Border
@@ -255,15 +380,56 @@ public final class ExpressiveKeyDrawable extends Drawable {
         effectPaint.reset();
         effectPaint.setAntiAlias(true);
         effectPaint.setStyle(Paint.Style.FILL);
-        int base = style.fill != null ? style.fill.primaryColor() : 0xFFE4E9F2;
+        int base = style.fill != null ? style.fill.primaryColor()
+                : (darkMode ? 0xFF262A32 : 0xFFE4E9F2);
+        float clampedBlur = Math.min(blurPx, 4.5f * density);
+        float off = clampedBlur * 0.42f;
+        int lightCol = darkMode ? 0x1FFFFFFF : 0xB8FFFFFF;
+        int darkCol = darkMode ? 0x99000000 : 0x38000000;
         effectPaint.setColor(base);
-        effectPaint.setShadowLayer(blurPx, -blurPx * 0.45f, -blurPx * 0.45f, 0xCCFFFFFF);
+        effectPaint.setShadowLayer(clampedBlur, -off, -off, lightCol);
         canvas.drawPath(path, effectPaint);
-        effectPaint.setShadowLayer(blurPx, blurPx * 0.45f, blurPx * 0.45f, 0x44000000);
+        effectPaint.setShadowLayer(clampedBlur, off, off, darkCol);
         canvas.drawPath(path, effectPaint);
     }
 
-    private void drawBevelFill(Canvas canvas, Path path, ExpressiveSkinModel.SkinFill activeFill) {
+    private void drawNeumorphEdge(Canvas canvas, Path path, float press) {
+        strokePaint.setPathEffect(null);
+        strokePaint.setStrokeWidth(Math.max(1f, density));
+        int tl = ExpressiveConfig.Snapshot.withAlpha(Color.WHITE,
+                (darkMode ? 0.08f : 0.78f) * (1f - 0.6f * press));
+        int br = ExpressiveConfig.Snapshot.withAlpha(Color.BLACK,
+                (darkMode ? 0.42f : 0.16f) * (1f - 0.6f * press));
+        strokePaint.setShader(new LinearGradient(
+                keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
+                new int[]{tl, Color.TRANSPARENT, br}, null, Shader.TileMode.CLAMP));
+        canvas.drawPath(path, strokePaint);
+        strokePaint.setShader(null);
+    }
+
+    private void drawBevelFill(Canvas canvas, Path path, float cornerPx,
+            ExpressiveSkinModel.SkinFill activeFill) {
+        if (cornerPx < 1f) {
+            RectF pxRect = new RectF(
+                    Math.round(keyRect.left), Math.round(keyRect.top),
+                    Math.round(keyRect.right), Math.round(keyRect.bottom));
+            applyFillPaint(fillPaint, activeFill, pxRect);
+            canvas.drawRect(pxRect, fillPaint);
+            float b = Math.max(2f, Math.round(2.5f * density));
+            if (pxRect.width() > 2 * b && pxRect.height() > 2 * b) {
+                boolean inv = pressProgress > 0.5f;
+                int tl = inv ? 0x57000000 : 0x61FFFFFF;
+                int br = inv ? 0x61FFFFFF : 0x57000000;
+                fillPaint.setShader(null);
+                fillPaint.setColor(tl);
+                canvas.drawRect(pxRect.left, pxRect.top, pxRect.right - b, pxRect.top + b, fillPaint);
+                canvas.drawRect(pxRect.left, pxRect.top + b, pxRect.left + b, pxRect.bottom - b, fillPaint);
+                fillPaint.setColor(br);
+                canvas.drawRect(pxRect.left, pxRect.bottom - b, pxRect.right, pxRect.bottom, fillPaint);
+                canvas.drawRect(pxRect.right - b, pxRect.top, pxRect.right, pxRect.bottom - b, fillPaint);
+            }
+            return;
+        }
         applyFillPaint(fillPaint, activeFill, keyRect);
         canvas.drawPath(path, fillPaint);
         float edge = Math.max(2f, 2f * density);
@@ -271,10 +437,11 @@ public final class ExpressiveKeyDrawable extends Drawable {
         canvas.clipPath(path);
         strokePaint.setPathEffect(null);
         strokePaint.setStrokeWidth(edge * 2f);
-        strokePaint.setColor(0x55FFFFFF);
+        boolean inv = pressProgress > 0.5f;
+        strokePaint.setColor(inv ? 0x66000000 : 0x55FFFFFF);
         canvas.drawLine(keyRect.left, keyRect.top, keyRect.right, keyRect.top, strokePaint);
         canvas.drawLine(keyRect.left, keyRect.top, keyRect.left, keyRect.bottom, strokePaint);
-        strokePaint.setColor(0x66000000);
+        strokePaint.setColor(inv ? 0x55FFFFFF : 0x66000000);
         canvas.drawLine(keyRect.left, keyRect.bottom, keyRect.right, keyRect.bottom, strokePaint);
         canvas.drawLine(keyRect.right, keyRect.top, keyRect.right, keyRect.bottom, strokePaint);
         canvas.restore();
@@ -284,26 +451,40 @@ public final class ExpressiveKeyDrawable extends Drawable {
             ExpressiveSkinModel.SkinFill activeFill) {
         ExpressiveSkinModel.GlassSpec g = style.glass != null
                 ? style.glass
-                : new ExpressiveSkinModel.GlassSpec(16f, 0.55f, 0.08f, 0.75f, 0.8f, 0.35f, 0.2f, 0.7f, 0.8f, null);
+                : new ExpressiveSkinModel.GlassSpec(16f, 0.5f, 0.08f, 0.75f, 0.8f, 0.2f, 0.06f, 0.65f, 0.85f, null);
 
         boolean drewShader = false;
         if (Build.VERSION.SDK_INT >= 33 && backdropBitmap != null && !backdropBitmap.isRecycled()) {
             drewShader = drawLiquidAgsl(canvas, path, cornerPx, g);
         }
-        if (!drewShader) {
-            int tint = g.tint != null ? g.tint
-                    : (activeFill != null ? activeFill.primaryColor() : 0x44FFFFFF);
+
+        // Tint overlay (always applied cleanly above backdrop refraction or as glass body on API < 33)
+        if (style.fill != null) {
+            applyFillPaint(fillPaint, style.fill, keyRect);
+            if (drewShader) {
+                fillPaint.setAlpha(Math.min(255, Math.round(fillPaint.getAlpha() * 0.55f)));
+            }
+            canvas.drawPath(path, fillPaint);
+            fillPaint.setAlpha(255);
+        } else {
+            int defaultTint = darkMode ? 0x20FFFFFF : 0x66FFFFFF;
+            int tint = g.tint != null ? g.tint : defaultTint;
+            if (drewShader) {
+                tint = ExpressiveConfig.Snapshot.withAlpha(tint, 0.55f);
+            }
             fillPaint.setShader(null);
             fillPaint.setColor(tint);
             canvas.drawPath(path, fillPaint);
         }
 
-        // Frost vertical gradient
-        if (g.frost > 0.02f) {
+        // Frost vertical haze
+        float effectiveFrost = backdropBitmap == null ? Math.max(g.frost, 0.32f) : g.frost;
+        if (effectiveFrost > 0.02f) {
+            float k = darkMode ? 0.55f : 1f;
             fillPaint.setShader(new LinearGradient(
                     keyRect.left, keyRect.top, keyRect.left, keyRect.bottom,
-                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.28f * g.frost),
-                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.08f * g.frost),
+                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.26f * effectiveFrost * k),
+                    ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.10f * effectiveFrost * k),
                     Shader.TileMode.CLAMP));
             canvas.drawPath(path, fillPaint);
         }
@@ -313,21 +494,68 @@ public final class ExpressiveKeyDrawable extends Drawable {
             Bitmap grain = getGrainTile();
             BitmapShader gs = new BitmapShader(grain, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
             fillPaint.setShader(gs);
-            fillPaint.setAlpha(Math.min(255, Math.round(255 * g.grain * 0.4f)));
+            fillPaint.setAlpha(Math.min(255, Math.round(255 * g.grain * (darkMode ? 0.45f : 0.65f))));
             canvas.drawPath(path, fillPaint);
             fillPaint.setAlpha(255);
         }
         fillPaint.setShader(null);
 
-        // Specular rim highlight
+        // Press highlight / pressed fill blend
+        float t = Math.max(0f, Math.min(1f, pressProgress));
+        if (t > 0.01f && style.pressedFill != null) {
+            applyFillPaint(fillPaint, style.pressedFill, keyRect);
+            fillPaint.setAlpha(Math.min(255, Math.round(255 * 0.5f * t)));
+            canvas.drawPath(path, fillPaint);
+            fillPaint.setAlpha(255);
+        }
+
+        // Lens refraction inner rim (gives visible optical bevel even on solid/blur backgrounds)
+        if (g.refraction > 0.02f) {
+            float lensWidth = Math.min(keyRect.width(), keyRect.height()) * 0.18f * g.refraction;
+            canvas.save();
+            canvas.clipPath(path);
+            strokePaint.setPathEffect(null);
+            strokePaint.setStrokeWidth(Math.max(1.5f, lensWidth));
+            strokePaint.setShader(new LinearGradient(
+                    keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
+                    new int[]{
+                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.36f * g.refraction),
+                            Color.TRANSPARENT,
+                            ExpressiveConfig.Snapshot.withAlpha(Color.BLACK,
+                                    (darkMode ? 0.35f : 0.18f) * g.refraction)
+                    },
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawPath(path, strokePaint);
+            strokePaint.setShader(null);
+            canvas.restore();
+        }
+
+        // Top specular highlight sheen
+        if (g.highlight > 0.02f) {
+            fillPaint.setShader(new LinearGradient(
+                    keyRect.left, keyRect.top, keyRect.left, keyRect.bottom,
+                    new int[]{
+                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE,
+                                    (darkMode ? 0.22f : 0.38f) * g.highlight),
+                            Color.TRANSPARENT,
+                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE,
+                                    (darkMode ? 0.08f : 0.14f) * g.highlight)
+                    },
+                    new float[]{0f, 0.45f, 1f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawPath(path, fillPaint);
+            fillPaint.setShader(null);
+        }
+
+        // Specular outer rim highlight
         if (g.rim > 0.02f) {
             strokePaint.setPathEffect(null);
             strokePaint.setStrokeWidth(Math.max(1f, density));
             strokePaint.setShader(new LinearGradient(
                     keyRect.left, keyRect.top, keyRect.right, keyRect.bottom,
                     new int[]{
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.75f * g.rim),
-                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.08f),
+                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.78f * g.rim),
+                            ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.10f),
                             ExpressiveConfig.Snapshot.withAlpha(Color.WHITE, 0.45f * g.rim)
                     },
                     null,
@@ -351,7 +579,7 @@ public final class ExpressiveKeyDrawable extends Drawable {
                 lastBackdropRef = backdropBitmap;
             }
             shaderMatrix.reset();
-            shaderMatrix.setScale(1f / backdropScale, 1f / backdropScale);
+            shaderMatrix.setScale(1f / backdropScaleX, 1f / backdropScaleY);
             shaderMatrix.postTranslate(-keyOriginX, -keyOriginY);
             backdropShader.setLocalMatrix(shaderMatrix);
 
@@ -366,7 +594,7 @@ public final class ExpressiveKeyDrawable extends Drawable {
             rs.setFloatUniform("alpha", Math.max(0.25f, g.opacity));
             rs.setFloatUniform("press", pressProgress);
             rs.setFloatUniform("amount", Math.max(0.2f, g.liquid));
-            rs.setFloatUniform("night", 0f);
+            rs.setFloatUniform("night", darkMode ? 1f : 0f);
             fillPaint.setShader(rs);
             canvas.drawPath(path, fillPaint);
             fillPaint.setShader(null);

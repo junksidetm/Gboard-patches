@@ -104,14 +104,17 @@ public class GboardEditingAccessPointsSettingsFeatureTest {
         assertFalse(feature.buildScreen(host).getRows().get(SELECT_ALL_OPTION_ROW).isEnabled());
     }
 
-    @Test public void traditionalChineseCopyAndRenderFailureAreSafe() {
+    @Test public void legacyLanguagePreferenceStillRendersEnglishCopySafely() {
         preferences.edit().putString("pref_settings_ui_language", "zh-Hant").commit();
         GboardPatchesSettingsContract.Screen screen = feature.buildScreen(host);
-        assertEquals("功能", screen.getSections().get(0).getTitle());
-        assertEquals("將全選、複製、剪下、貼上、向前刪除、行首／行尾、Tab 與方向鍵等按鈕加入選單。",
+        assertEquals("Feature", screen.getSections().get(0).getTitle());
+        assertEquals("Add editing and cursor buttons such as Select All, Copy, Cut, Paste, "
+                        + "Forward Delete, Home/End, Tab, and arrows to the menu.",
                 screen.getHeaderSummary());
-        assertEquals("強制停止並重新啟動 Gboard 後生效", screen.getRows().get(0).getSummary());
-        assertEquals("未選取時自動全選", screen.getRows().get(SELECT_ALL_OPTION_ROW).getTitle());
+        assertEquals("Changes take effect after you force stop and restart Gboard.",
+                screen.getRows().get(0).getSummary());
+        assertEquals("Select all when nothing is selected",
+                screen.getRows().get(SELECT_ALL_OPTION_ROW).getTitle());
         assertEquals(1, feature.buildScreen(null).getStatusBlocks().size());
     }
 }

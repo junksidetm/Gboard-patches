@@ -3,7 +3,7 @@
   "name": "Samsung One UI",
   "version": "2.0",
   "author": "Expressive Keyboard",
-  "description": "Как клавиатура Samsung: светлые плоские клавиши со скруглением, серые служебные, синий акцент One UI. Светлый и тёмный вариант, в настройках — синий Enter и контуры.",
+  "description": "Samsung keyboard style: clean rounded light keys, gray function keys, One UI blue accent. Light and dark variants, plus blue Enter and outline toggles.",
   "icon": "📱",
   "skin": {
     "keyboard": {
@@ -126,7 +126,7 @@
     "options": [
       {
         "id": "blueEnter",
-        "title": "Синий Enter",
+        "title": "Blue Enter",
         "type": "toggle",
         "default": false,
         "on": {
@@ -150,7 +150,7 @@
       },
       {
         "id": "outlines",
-        "title": "Контуры клавиш",
+        "title": "Key outlines",
         "type": "toggle",
         "default": false,
         "on": {
@@ -172,13 +172,13 @@
       },
       {
         "id": "style",
-        "title": "Стиль клавиш",
+        "title": "Key style",
         "type": "choice",
         "default": "raised",
         "choices": [
           {
             "id": "flat",
-            "title": "Плоские",
+            "title": "Flat",
             "patch": {
               "keys": {
                 "*": {
@@ -190,11 +190,11 @@
           },
           {
             "id": "raised",
-            "title": "С тенью"
+            "title": "Raised"
           },
           {
             "id": "round",
-            "title": "Круглее",
+            "title": "More rounded",
             "patch": {
               "keys": {
                 "*": {

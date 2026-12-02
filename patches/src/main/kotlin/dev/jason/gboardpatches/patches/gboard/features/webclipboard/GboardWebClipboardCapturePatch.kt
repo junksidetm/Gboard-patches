@@ -77,7 +77,7 @@ private val PROVIDER_INSERT_RUNTIME_ABI = RuntimeAbiCatalog.abi(PROVIDER_INSERT_
 private val PROVIDER_INSERT_RUNTIME_DESCRIPTOR = PROVIDER_INSERT_RUNTIME_ABI.reference
 
 internal val gboardWebClipboardCapturePatch = bytecodePatch(
-    description = "在 phr.onCreate() 與 ClipboardContentProvider.insert() 掛上 Web Clipboard capture bootstrap。"
+    description = "Attach the Web Clipboard capture bootstrap to phr.onCreate() and ClipboardContentProvider.insert()."
 ) {
     dependsOn(gboardPatchesExtensionCarrierPatch)
 

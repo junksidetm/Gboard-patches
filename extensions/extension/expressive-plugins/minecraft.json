@@ -3,7 +3,7 @@
   "name": "Minecraft",
   "version": "1.0",
   "author": "Expressive Keyboard",
-  "description": "Каменные кнопки из пикселей с объёмной кромкой на фоне из земли, пиксельный шрифт с тенью, зелёный Enter. В настройках темы — доски, глубинный сланец и незер.",
+  "description": "Pixel stone keys with beveled edges on a dirt background, pixel font with drop shadow, and a green Enter key. Theme options include planks, deepslate, and nether.",
   "icon": "⛏️",
   "skin": {
     "keyboard": {
@@ -60,11 +60,11 @@
     },
     "options": [
       {
-        "id": "texture", "title": "Текстура", "type": "choice", "default": "stone",
+        "id": "texture", "title": "Texture", "type": "choice", "default": "stone",
         "choices": [
-          { "id": "stone", "title": "Камень" },
+          { "id": "stone", "title": "Stone" },
           {
-            "id": "oak", "title": "Доски",
+            "id": "oak", "title": "Planks",
             "patch": {
               "colors": { "key": "#A2834F", "func": "#6B4E2B" },
               "keys": {
@@ -75,7 +75,7 @@
             }
           },
           {
-            "id": "deepslate", "title": "Глубинный сланец",
+            "id": "deepslate", "title": "Deepslate",
             "patch": {
               "keyboard": { "background": { "pattern": "pixels", "colors": ["#1D1D21", "#25252A", "#18181B", "#2C2C31"], "cell": 3, "seed": 8 }, "trail": "#55FFFF" },
               "colors": { "background": "#1D1D21", "key": "#4D4D50", "func": "#36363A" },
@@ -87,7 +87,7 @@
             }
           },
           {
-            "id": "nether", "title": "Незер",
+            "id": "nether", "title": "Nether",
             "patch": {
               "keyboard": { "background": { "pattern": "pixels", "colors": ["#2A0F10", "#341314", "#220B0C", "#3D1718"], "cell": 3, "seed": 8 }, "trail": "#FFAA00" },
               "colors": { "background": "#2A0F10", "key": "#6F3534", "func": "#552828", "accent": "#E36C12" },
@@ -101,15 +101,15 @@
         ]
       },
       {
-        "id": "pixelFont", "title": "Пиксельный шрифт", "type": "toggle", "default": true,
+        "id": "pixelFont", "title": "Pixel font", "type": "toggle", "default": true,
         "off": { "keyboard": { "font": "" } }
       },
       {
-        "id": "outline", "title": "Чёрная обводка кнопок", "type": "toggle", "default": false,
+        "id": "outline", "title": "Black key outline", "type": "toggle", "default": false,
         "on": { "keys": { "*": { "border": "#000000", "borderWidth": 1 } }, "buttons": { "border": "#000000", "borderWidth": 1 } }
       },
       {
-        "id": "shadowText", "title": "Тень у букв", "type": "toggle", "default": true,
+        "id": "shadowText", "title": "Label shadow", "type": "toggle", "default": true,
         "off": { "keys": { "*": { "textShadow": "#00000000" } } }
       }
     ]

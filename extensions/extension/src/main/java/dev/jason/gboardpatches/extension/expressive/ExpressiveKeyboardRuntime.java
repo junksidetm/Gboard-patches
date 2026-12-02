@@ -13,12 +13,17 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.RenderEffect;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.DrawableWrapper;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -27,37 +32,38 @@ import android.inputmethodservice.InputMethodService;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.view.ViewTreeObserver;
 import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.OvershootInterpolator;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
-
-import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
+import java.util.concurrent.ConcurrentHashMap;
 
 import dev.jason.gboardpatches.extension.flagsettings.GboardFlagRuntimeContext;
 
 /** Live Gboard runtime applying Expressive Keyboard styles, shapes, shaders, video/photo backdrops, audio/haptics, and JS mods. */
 public final class ExpressiveKeyboardRuntime {
-    private static final String TAG = "ExpressiveRuntime";
     private static final String KEYBOARD_ROOT_TAG = ".keyboard-base-area.keyboard-outline";
     private static final String FLOATING_KEYBOARD_ROOT_TAG = ".keyboard-base-area";
     private static final int OVERLAY_VIEW_ID = 0x7f0b7772;
     private static final int GL_VIEW_ID = 0x7f0b7773;
     private static final int VIDEO_VIEW_ID = 0x7f0b7774;
     private static final int TAG_ORIG_BG = 0x7f0b7775;
-    private static final int TAG_TOUCH_HOOKED = 0x7f0b7776;
-    private static final int TAG_KEY_STYLE_REF = 0x7f0b7777;
+    private static final int TAG_ORIG_IMG_ALPHA = 0x7f0b7776;
+    private static final int TAG_PRESS_HOOKED = 0x7f0b7777;
+    private static final long FULL_REFRESH_THROTTLE_MS = 1200L;
 
     private static final String WAVE_AGSL =
             "uniform shader content;\n"
@@ -69,21 +75,38 @@ public final class ExpressiveKeyboardRuntime {
             + "}\n";
 
     private static final Map<Window, WindowState> STATES = new WeakHashMap<>();
+    private static final ConcurrentHashMap<Integer, Boolean> FUNC_ID_CACHE = new ConcurrentHashMap<>();
     private static volatile WeakReference<InputMethodService> activeService =
             new WeakReference<>(null);
+    private static volatile WeakReference<View> activeRootRef = new WeakReference<>(null);
     private static volatile ExpressiveConfig.Snapshot cachedSnapshot;
     private static volatile long snapshotLoadedAtMs;
     private static volatile Bitmap cachedPhotoBitmap;
     private static volatile String cachedPhotoPath = "";
     private static volatile Bitmap cachedBackdropSample;
+    private static volatile float cachedBackdropScaleX = 0.5f;
+    private static volatile float cachedBackdropScaleY = 0.5f;
+    private static volatile boolean cachedDarkMode;
+    private static volatile String cachedBackdropSignature = "";
 
     private static final class WindowState {
         WeakReference<View> rootRef = new WeakReference<>(null);
+        WeakReference<View> observedDecor = new WeakReference<>(null);
         Drawable originalRootBg;
         Drawable originalWindowBg;
+        boolean windowBgModified;
+        boolean windowBlurApplied;
         boolean applied;
+        boolean structureDirty = true;
+        long lastApplyMs;
+        ViewTreeObserver preDrawTree;
+        ViewTreeObserver.OnPreDrawListener preDrawObserver;
+        View.OnLayoutChangeListener decorLayoutObserver;
         SensorManager sensorManager;
         SensorEventListener tiltListener;
+        final Map<View, Drawable> modifiedSurfaces = new WeakHashMap<>();
+        final Map<View, Drawable> modifiedKeys = new WeakHashMap<>();
+        final Map<ImageView, Integer> modifiedImageAlphas = new WeakHashMap<>();
     }
 
     private ExpressiveKeyboardRuntime() {
@@ -96,10 +119,13 @@ public final class ExpressiveKeyboardRuntime {
     public static void onStartInputView(Object receiver) {
         if (receiver instanceof InputMethodService ims) {
             activeService = new WeakReference<>(ims);
-            if (!isEnabled()) return;
             Dialog dialog = ims.getWindow();
             if (dialog != null && dialog.getWindow() != null) {
-                applyToWindow(dialog.getWindow(), ims);
+                if (!isEnabled()) {
+                    restoreWindow(dialog.getWindow());
+                    return;
+                }
+                applyToWindow(dialog.getWindow(), ims, true);
             }
         }
     }
@@ -110,7 +136,7 @@ public final class ExpressiveKeyboardRuntime {
             restoreWindow(window);
             return;
         }
-        applyToWindow(window, window.getContext());
+        applyToWindow(window, window.getContext(), true);
     }
 
     public static void onInputWindowHidden(Window window) {
@@ -130,27 +156,39 @@ public final class ExpressiveKeyboardRuntime {
         }
     }
 
+    public static void invalidateCache() {
+        snapshotLoadedAtMs = 0L;
+        cachedBackdropSignature = "";
+    }
+
     public static void afterSoftKeyBound(View softKeyView) {
         if (softKeyView == null || !isEnabled()) return;
         Context ctx = softKeyView.getContext();
-        ExpressiveConfig.Snapshot snap = loadSnapshot(ctx);
+        if (!GboardFlagRuntimeContext.isUserUnlocked(ctx)) return;
+        ExpressiveConfig.Snapshot snap = loadSnapshot(ctx, false);
         if (!snap.enabled) return;
         boolean dark = isDarkMode(ctx, snap);
-        ExpressiveSkinModel.ParsedSkin skin = ExpressiveSkinModel.resolveForSnapshot(snap, dark);
+        ExpressiveSkinModel.ParsedSkin skin = ExpressiveSkinModel.resolveForSnapshot(ctx, snap, dark);
+        View root = findEnclosingRoot(softKeyView);
+        if (root == null) root = activeRootRef.get();
 
-        String tag = softKeyView.getTag() instanceof String ? (String) softKeyView.getTag() : "";
-        boolean isAction = tag.contains(".for-action-key");
-        boolean isSpace = tag.contains(".space_bar");
-        boolean isFunc = !isAction && !isSpace && (tag.contains("func") || tag.contains(".for-mic")
-                || tag.contains(".access-point"));
-        ExpressiveSkinModel.KeyStyle ks = skin.resolveKeyStyle(isAction, isFunc, isSpace);
-        ExpressiveFontManager.applyToSoftKeyView(softKeyView, snap, skin, ks);
-        styleKeyView(softKeyView, snap, skin, ks, isAction, isFunc, isSpace, null);
+        SoftKeyRole role = detectSoftKeyRole(softKeyView);
+        ExpressiveSkinModel.KeyStyle ks = skin.resolveKeyStyle(role.isAction, role.isFunc, role.isSpace);
+        ExpressiveFontManager.applyToSoftKeyView(softKeyView, snap, skin, ks, role.isAction, role.isFunc);
+
+        WindowState state = findStateForRoot(root);
+        ExpressiveOverlayView overlay = root instanceof ViewGroup rg ? rg.findViewById(OVERLAY_VIEW_ID) : null;
+        ExpressiveGlOverlayView glView = root instanceof ViewGroup rg ? rg.findViewById(GL_VIEW_ID) : null;
+        styleSoftKeyTargets(softKeyView, root, snap, skin, role, dark, overlay, glView, state);
     }
 
     private static ExpressiveConfig.Snapshot loadSnapshot(Context context) {
+        return loadSnapshot(context, false);
+    }
+
+    private static ExpressiveConfig.Snapshot loadSnapshot(Context context, boolean force) {
         long now = SystemClock.uptimeMillis();
-        if (cachedSnapshot != null && now - snapshotLoadedAtMs < 1500L) {
+        if (!force && cachedSnapshot != null && now - snapshotLoadedAtMs < 1500L) {
             return cachedSnapshot;
         }
         try {
@@ -164,18 +202,17 @@ public final class ExpressiveKeyboardRuntime {
         }
     }
 
-    private static void applyToWindow(Window window, Context context) {
+    private static void applyToWindow(Window window, Context context, boolean force) {
         if (window == null || context == null || !GboardFlagRuntimeContext.isUserUnlocked(context)) {
             return;
         }
-        ExpressiveConfig.Snapshot snap = loadSnapshot(context);
+        ExpressiveConfig.Snapshot snap = loadSnapshot(context, force);
         if (!snap.enabled) {
             restoreWindow(window);
             return;
         }
         View decor = window.getDecorView();
-        View root = findKeyboardRoot(decor);
-        if (root == null) return;
+        if (decor == null) return;
 
         WindowState state;
         synchronized (STATES) {
@@ -185,44 +222,100 @@ public final class ExpressiveKeyboardRuntime {
                 STATES.put(window, state);
             }
         }
-        if (state.rootRef.get() != root) {
-            state.originalRootBg = root.getBackground();
-            state.originalWindowBg = decor.getBackground();
-            state.rootRef = new WeakReference<>(root);
+        installDecorObservers(window, context, decor, state);
+
+        View root = findKeyboardRoot(decor);
+        if (root == null) {
+            state.structureDirty = true;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (!force && !state.structureDirty && state.applied && state.rootRef.get() == root
+                && now - state.lastApplyMs < FULL_REFRESH_THROTTLE_MS) {
+            return;
         }
 
+        if (state.rootRef.get() != root) {
+            state.originalRootBg = root.getBackground();
+            if (!state.windowBgModified) {
+                state.originalWindowBg = decor.getBackground();
+            }
+            state.rootRef = new WeakReference<>(root);
+        }
+        activeRootRef = new WeakReference<>(root);
+
         boolean dark = isDarkMode(context, snap);
-        ExpressiveSkinModel.ParsedSkin skin = ExpressiveSkinModel.resolveForSnapshot(snap, dark);
+        cachedDarkMode = dark;
+        ExpressiveSkinModel.ParsedSkin skin = ExpressiveSkinModel.resolveForSnapshot(context, snap, dark);
         float density = context.getResources().getDisplayMetrics().density;
 
-        // 1. Window blur (Android 12+) if Glass / configured
-        if (Build.VERSION.SDK_INT >= 31 && snap.windowBlurRadiusPx > 0) {
+        boolean hasPhoto = snap.photoPath != null && !snap.photoPath.isEmpty()
+                && new File(snap.photoPath).isFile();
+        boolean hasVideo = snap.videoPath != null && !snap.videoPath.isEmpty()
+                && new File(snap.videoPath).isFile();
+        boolean useWindowBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && snap.windowBlurRadiusPx > 0
+                && canUseBackgroundBlur(context)
+                && isBoundedSurface(window, decor)
+                && !hasPhoto && !hasVideo;
+
+        if (useWindowBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 window.setBackgroundBlurRadius(snap.windowBlurRadiusPx);
+                state.windowBgModified = true;
+                state.windowBlurApplied = true;
             } catch (Throwable ignored) {
+                useWindowBlur = false;
+            }
+        } else if (state.windowBlurApplied) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try {
+                    window.setBackgroundBlurRadius(0);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (state.windowBgModified) {
+                decor.setBackground(state.originalWindowBg);
+                state.windowBgModified = false;
+            }
+            state.windowBlurApplied = false;
+        }
+
+        Bitmap photoBmp = loadPhotoBitmapIfNeeded(snap);
+        Drawable backdrop = new BackdropDrawable(snap, skin, photoBmp, density, useWindowBlur);
+        root.setBackground(backdrop);
+
+        // Render an offscreen backdrop sample for AGSL Liquid Glass key refraction
+        int rootW = root.getWidth();
+        int rootH = root.getHeight();
+        if (rootW > 0 && rootH > 0) {
+            int sw = Math.min(360, Math.max(64, rootW / 2));
+            int sh = Math.min(220, Math.max(64, rootH / 2));
+            String sig = skin.id + "|" + dark + "|" + sw + "x" + sh + "|" + snap.keyboardOpacityPercent
+                    + "|" + snap.customBackgroundColor + "|" + snap.photoPath;
+            if (cachedBackdropSample == null || !sig.equals(cachedBackdropSignature)) {
+                Drawable sampleDrawable = useWindowBlur
+                        ? new BackdropDrawable(snap, skin, photoBmp, density, false)
+                        : backdrop;
+                Bitmap sample = renderBackdropSample(sampleDrawable, sw, sh);
+                if (sample != null) {
+                    cachedBackdropSample = sample;
+                    cachedBackdropScaleX = sw / (float) rootW;
+                    cachedBackdropScaleY = sh / (float) rootH;
+                    cachedBackdropSignature = sig;
+                }
             }
         }
 
-        // 2. Backdrop drawable (Gradient, Pattern, Orbs, Photo)
-        Bitmap photoBmp = loadPhotoBitmapIfNeeded(snap);
-        Drawable backdrop = new BackdropDrawable(snap, skin, photoBmp, density);
-        root.setBackground(backdrop);
-
-        // Render small backdrop sample for AGSL Liquid Glass key refraction
-        Bitmap sample = renderBackdropSample(backdrop, Math.max(64, root.getWidth() / 2),
-                Math.max(64, root.getHeight() / 2));
-        cachedBackdropSample = sample;
-
-        // 3. Video backdrop (if configured and root is ViewGroup)
         if (root instanceof ViewGroup group) {
             reconcileVideoBackdrop(group, snap);
             ExpressiveGlOverlayView glView = reconcileGlOverlay(group, snap, skin);
             ExpressiveOverlayView overlay = reconcileOverlayView(group, snap, skin);
-            applyToChildKeys(group, snap, skin, sample, overlay, glView);
+            applyToSubtree(decor, group, snap, skin, cachedBackdropSample,
+                    cachedBackdropScaleX, cachedBackdropScaleY, dark, overlay, glView, state);
         }
 
-        // 4. Optional AGSL Wave Shader on root (Android 13+)
         if (Build.VERSION.SDK_INT >= 33 && snap.shaderWaveEnabled && snap.shaderWavePower > 0) {
             try {
                 RuntimeShader rs = new RuntimeShader(WAVE_AGSL);
@@ -231,11 +324,10 @@ public final class ExpressiveKeyboardRuntime {
                 root.setRenderEffect(RenderEffect.createRuntimeShaderEffect(rs, "content"));
             } catch (Throwable ignored) {
             }
-        } else if (Build.VERSION.SDK_INT >= 31) {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             root.setRenderEffect(null);
         }
 
-        // 5. Tilt parallax
         if (snap.tiltParallaxEnabled) {
             attachTiltParallax(context, root, state, snap.tiltParallaxPower * density);
         } else {
@@ -244,6 +336,8 @@ public final class ExpressiveKeyboardRuntime {
             root.setTranslationY(0f);
         }
 
+        state.structureDirty = false;
+        state.lastApplyMs = now;
         state.applied = true;
     }
 
@@ -253,139 +347,399 @@ public final class ExpressiveKeyboardRuntime {
         synchronized (STATES) {
             state = STATES.get(window);
         }
-        if (state == null || !state.applied) return;
+        if (state == null) return;
+        detachObservers(state);
         detachSensors(state);
-        View root = state.rootRef.get();
-        if (root != null) {
-            root.setBackground(state.originalRootBg);
-            root.setTranslationX(0f);
-            root.setTranslationY(0f);
-            if (Build.VERSION.SDK_INT >= 31) {
-                root.setRenderEffect(null);
+
+        if (state.applied) {
+            View root = state.rootRef.get();
+            if (root != null) {
+                if (state.originalRootBg != null) {
+                    root.setBackground(state.originalRootBg);
+                }
+                root.setTranslationX(0f);
+                root.setTranslationY(0f);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    root.setRenderEffect(null);
+                }
+                if (root instanceof ViewGroup group) {
+                    removeChildIfPresent(group, OVERLAY_VIEW_ID);
+                    removeChildIfPresent(group, GL_VIEW_ID);
+                    removeChildIfPresent(group, VIDEO_VIEW_ID);
+                }
             }
-            if (root instanceof ViewGroup group) {
-                removeChildIfPresent(group, OVERLAY_VIEW_ID);
-                removeChildIfPresent(group, GL_VIEW_ID);
-                removeChildIfPresent(group, VIDEO_VIEW_ID);
-                restoreChildKeys(group);
+            for (Map.Entry<View, Drawable> e : state.modifiedSurfaces.entrySet()) {
+                View v = e.getKey();
+                if (v != null && e.getValue() != null) {
+                    v.setBackground(e.getValue());
+                }
             }
+            state.modifiedSurfaces.clear();
+
+            for (Map.Entry<View, Drawable> e : state.modifiedKeys.entrySet()) {
+                View v = e.getKey();
+                if (v != null) {
+                    Drawable orig = e.getValue();
+                    v.setBackground(orig);
+                    v.setTag(TAG_ORIG_BG, null);
+                    v.setScaleX(1f);
+                    v.setScaleY(1f);
+                    v.setTranslationY(0f);
+                    v.setRotation(0f);
+                    v.setAlpha(1f);
+                    ExpressiveFontManager.restoreSoftKeyTree(v, 0);
+                }
+            }
+            state.modifiedKeys.clear();
+
+            for (Map.Entry<ImageView, Integer> e : state.modifiedImageAlphas.entrySet()) {
+                ImageView iv = e.getKey();
+                if (iv != null && e.getValue() != null) {
+                    iv.setImageAlpha(e.getValue());
+                    iv.setTag(TAG_ORIG_IMG_ALPHA, null);
+                }
+            }
+            state.modifiedImageAlphas.clear();
         }
-        if (Build.VERSION.SDK_INT >= 31) {
+
+        View decor = window.getDecorView();
+        if (decor != null && state.windowBgModified) {
+            decor.setBackground(state.originalWindowBg);
+            state.windowBgModified = false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && state.windowBlurApplied) {
             try {
                 window.setBackgroundBlurRadius(0);
             } catch (Throwable ignored) {
             }
+            state.windowBlurApplied = false;
         }
         state.applied = false;
     }
 
-    private static void applyToChildKeys(
-            ViewGroup group,
+    private static void installDecorObservers(Window window, Context context, View decor,
+            WindowState state) {
+        installPreDrawObserver(window, context, decor, state);
+        if (state.observedDecor.get() == decor && state.decorLayoutObserver != null) {
+            return;
+        }
+        if (state.observedDecor.get() != null && state.decorLayoutObserver != null) {
+            state.observedDecor.get().removeOnLayoutChangeListener(state.decorLayoutObserver);
+        }
+        View.OnLayoutChangeListener listener = (v, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> {
+            state.structureDirty = true;
+            if (state.preDrawTree != v.getViewTreeObserver()) {
+                installPreDrawObserver(window, context, v, state);
+            }
+        };
+        decor.addOnLayoutChangeListener(listener);
+        state.observedDecor = new WeakReference<>(decor);
+        state.decorLayoutObserver = listener;
+    }
+
+    private static void installPreDrawObserver(Window window, Context context, View decor,
+            WindowState state) {
+        ViewTreeObserver tree = decor.getViewTreeObserver();
+        if (state.preDrawTree == tree) return;
+        if (state.preDrawTree != null && state.preDrawTree.isAlive() && state.preDrawObserver != null) {
+            state.preDrawTree.removeOnPreDrawListener(state.preDrawObserver);
+        }
+        if (state.preDrawObserver != null) {
+            tree.removeOnPreDrawListener(state.preDrawObserver);
+        }
+        ViewTreeObserver.OnPreDrawListener listener = () -> {
+            try {
+                if (isEnabled() && (state.structureDirty || !state.applied)) {
+                    applyToWindow(window, context, false);
+                }
+            } catch (Throwable ignored) {
+            }
+            return true;
+        };
+        tree.addOnPreDrawListener(listener);
+        state.preDrawTree = tree;
+        state.preDrawObserver = listener;
+    }
+
+    private static void detachObservers(WindowState state) {
+        if (state.preDrawTree != null && state.preDrawTree.isAlive() && state.preDrawObserver != null) {
+            state.preDrawTree.removeOnPreDrawListener(state.preDrawObserver);
+        }
+        View decor = state.observedDecor.get();
+        if (decor != null) {
+            if (state.preDrawObserver != null) {
+                ViewTreeObserver current = decor.getViewTreeObserver();
+                if (current.isAlive()) current.removeOnPreDrawListener(state.preDrawObserver);
+            }
+            if (state.decorLayoutObserver != null) {
+                decor.removeOnLayoutChangeListener(state.decorLayoutObserver);
+            }
+        }
+        state.preDrawTree = null;
+        state.preDrawObserver = null;
+        state.decorLayoutObserver = null;
+        state.observedDecor = new WeakReference<>(null);
+    }
+
+    private static void applyToSubtree(
+            View current,
+            ViewGroup root,
             ExpressiveConfig.Snapshot snap,
             ExpressiveSkinModel.ParsedSkin skin,
             Bitmap backdropSample,
+            float scaleX,
+            float scaleY,
+            boolean dark,
             ExpressiveOverlayView overlay,
-            ExpressiveGlOverlayView glView) {
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View child = group.getChildAt(i);
-            if (child.getId() == OVERLAY_VIEW_ID || child.getId() == GL_VIEW_ID
-                    || child.getId() == VIDEO_VIEW_ID) {
-                continue;
+            ExpressiveGlOverlayView glView,
+            WindowState state) {
+        if (current == null) return;
+        int id = current.getId();
+        if (id == OVERLAY_VIEW_ID || id == GL_VIEW_ID || id == VIDEO_VIEW_ID) return;
+
+        String tag = current.getTag() instanceof String ? (String) current.getTag() : "";
+        if (current != root && isThemeSurfaceTag(tag)) {
+            clearThemeSurfaceBackground(current, state);
+        }
+
+        if (isMicProtectionTag(tag) && current instanceof ImageView iv) {
+            hideStockImageFill(iv, state);
+        } else if (isTargetKeyTag(tag)) {
+            View softKeyOwner = findEnclosingSoftKey(current, root);
+            SoftKeyRole role = detectRoleForTagAndOwner(tag, softKeyOwner);
+            ExpressiveSkinModel.KeyStyle ks = skin.resolveKeyStyle(role.isAction, role.isFunc, role.isSpace);
+            styleKeyView(current, softKeyOwner, root, snap, skin, ks, role,
+                    backdropSample, scaleX, scaleY, dark, overlay, glView, state);
+            if (softKeyOwner != null) {
+                ExpressiveFontManager.applyToSoftKeyView(softKeyOwner, snap, skin, ks,
+                        role.isAction, role.isFunc);
+            } else {
+                ExpressiveFontManager.applyToSoftKeyView(current, snap, skin, ks,
+                        role.isAction, role.isFunc);
             }
-            String tag = child.getTag() instanceof String ? (String) child.getTag() : "";
-            if (isTargetKeyTag(tag)) {
-                boolean isAction = tag.contains(".for-action-key");
-                boolean isSpace = tag.contains(".space_bar");
-                boolean isFunc = !isAction && !isSpace && (tag.contains(".for-mic")
-                        || tag.contains(".access-point-menu-icon"));
-                ExpressiveSkinModel.KeyStyle ks = skin.resolveKeyStyle(isAction, isFunc, isSpace);
-                styleKeyView(child, snap, skin, ks, isAction, isFunc, isSpace, backdropSample);
-                ExpressiveFontManager.applyToSoftKeyView(child, snap, skin, ks);
-                installTouchHook(child, snap, overlay, glView, isAction || isSpace);
+        }
+
+        if (current instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyToSubtree(group.getChildAt(i), root, snap, skin, backdropSample,
+                        scaleX, scaleY, dark, overlay, glView, state);
             }
-            if (child instanceof ViewGroup sub) {
-                applyToChildKeys(sub, snap, skin, backdropSample, overlay, glView);
+        }
+    }
+
+    private static void styleSoftKeyTargets(
+            View view,
+            View root,
+            ExpressiveConfig.Snapshot snap,
+            ExpressiveSkinModel.ParsedSkin skin,
+            SoftKeyRole parentRole,
+            boolean dark,
+            ExpressiveOverlayView overlay,
+            ExpressiveGlOverlayView glView,
+            WindowState state) {
+        if (view == null) return;
+        String tag = view.getTag() instanceof String ? (String) view.getTag() : "";
+        if (isMicProtectionTag(tag) && view instanceof ImageView iv) {
+            hideStockImageFill(iv, state);
+        } else if (isTargetKeyTag(tag)) {
+            SoftKeyRole role = refineRoleFromTag(tag, parentRole);
+            ExpressiveSkinModel.KeyStyle ks = skin.resolveKeyStyle(role.isAction, role.isFunc, role.isSpace);
+            styleKeyView(view, findEnclosingSoftKey(view, root), root, snap, skin, ks, role,
+                    cachedBackdropSample, cachedBackdropScaleX, cachedBackdropScaleY,
+                    dark, overlay, glView, state);
+            return;
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                styleSoftKeyTargets(group.getChildAt(i), root, snap, skin, parentRole,
+                        dark, overlay, glView, state);
             }
+        }
+    }
+
+    private static void clearThemeSurfaceBackground(View view, WindowState state) {
+        Drawable bg = view.getBackground();
+        if (bg == null) return;
+        if (bg instanceof ColorDrawable cd && Color.alpha(cd.getColor()) == 0) return;
+        if (state != null && !state.modifiedSurfaces.containsKey(view)) {
+            state.modifiedSurfaces.put(view, bg);
+        }
+        view.setBackground(new ColorDrawable(Color.TRANSPARENT));
+    }
+
+    private static void hideStockImageFill(ImageView iv, WindowState state) {
+        if (iv.getTag(TAG_ORIG_IMG_ALPHA) == null) {
+            int prev = iv.getImageAlpha();
+            iv.setTag(TAG_ORIG_IMG_ALPHA, prev);
+            if (state != null) {
+                state.modifiedImageAlphas.put(iv, prev);
+            }
+        }
+        if (iv.getImageAlpha() != 0) {
+            iv.setImageAlpha(0);
         }
     }
 
     private static void styleKeyView(
-            View view,
+            View keyCapView,
+            View softKeyOwner,
+            View root,
             ExpressiveConfig.Snapshot snap,
             ExpressiveSkinModel.ParsedSkin skin,
             ExpressiveSkinModel.KeyStyle ks,
-            boolean isAction,
-            boolean isFunc,
-            boolean isSpace,
-            Bitmap backdropSample) {
-        float density = view.getResources().getDisplayMetrics().density;
-        Drawable bg = view.getBackground();
+            SoftKeyRole role,
+            Bitmap backdropSample,
+            float scaleX,
+            float scaleY,
+            boolean dark,
+            ExpressiveOverlayView overlay,
+            ExpressiveGlOverlayView glView,
+            WindowState state) {
+        float density = keyCapView.getResources().getDisplayMetrics().density;
+        String tag = keyCapView.getTag() instanceof String ? (String) keyCapView.getTag() : "";
+        if (role.isAction && keyCapView instanceof ImageView iv) {
+            hideStockImageFill(iv, state);
+        }
+
+        int[] origin = computeOriginInRoot(root, keyCapView);
+        Drawable bg = keyCapView.getBackground();
+        ExpressiveKeyDrawable drawable;
         if (!(bg instanceof ExpressiveKeyDrawable)) {
-            if (view.getTag(TAG_ORIG_BG) == null && bg != null) {
-                view.setTag(TAG_ORIG_BG, bg);
+            if (keyCapView.getTag(TAG_ORIG_BG) == null && bg != null) {
+                keyCapView.setTag(TAG_ORIG_BG, bg);
+                if (state != null) {
+                    state.modifiedKeys.put(keyCapView, bg);
+                }
             }
-            ExpressiveKeyDrawable drawable = new ExpressiveKeyDrawable(
-                    snap, skin, ks, isAction, isFunc, isSpace, density);
-            if (backdropSample != null) {
-                drawable.setBackdrop(backdropSample, 0.5f, view.getLeft(), view.getTop());
-            }
-            view.setBackground(drawable);
+            drawable = new ExpressiveKeyDrawable(
+                    snap, skin, ks, role.isAction, role.isFunc, role.isSpace, density);
+            applyStockPadding(drawable, bg);
+            drawable.setSquareAccent(role.isSquareAccent);
+            drawable.setBackdrop(backdropSample, scaleX, scaleY, origin[0], origin[1], dark);
+            keyCapView.setBackground(drawable);
         } else {
-            ExpressiveKeyDrawable drawable = (ExpressiveKeyDrawable) bg;
-            drawable.updateConfig(snap, skin, ks, isAction, isFunc, isSpace, density);
-            if (backdropSample != null) {
-                drawable.setBackdrop(backdropSample, 0.5f, view.getLeft(), view.getTop());
-            }
+            drawable = (ExpressiveKeyDrawable) bg;
+            drawable.updateConfig(snap, skin, ks, role.isAction, role.isFunc, role.isSpace, density);
+            drawable.setSquareAccent(role.isSquareAccent);
+            drawable.setBackdrop(backdropSample, scaleX, scaleY, origin[0], origin[1], dark);
+        }
+
+        View animTarget = softKeyOwner != null ? softKeyOwner : keyCapView;
+        if (state != null && softKeyOwner != null && !state.modifiedKeys.containsKey(softKeyOwner)) {
+            state.modifiedKeys.put(softKeyOwner, softKeyOwner.getBackground());
+        }
+        installPressHook(keyCapView, animTarget, drawable, overlay, glView,
+                role.isAction || role.isSpace);
+    }
+
+    private static void applyStockPadding(ExpressiveKeyDrawable drawable, Drawable origBg) {
+        if (origBg == null) return;
+        Rect pad = new Rect();
+        Drawable unwrapped = unwrapDrawable(origBg);
+        boolean hasPadding = origBg.getPadding(pad);
+        if (!hasPadding && unwrapped != null && unwrapped != origBg) {
+            hasPadding = unwrapped.getPadding(pad);
+        }
+        if (hasPadding && (pad.left > 0 || pad.top > 0 || pad.right > 0 || pad.bottom > 0)) {
+            drawable.setStockPadding(pad.left, pad.top, pad.right, pad.bottom);
         }
     }
 
-    private static void installTouchHook(
-            View keyView,
-            ExpressiveConfig.Snapshot snap,
+    private static Drawable unwrapDrawable(Drawable d) {
+        for (int i = 0; i < 8 && d != null; i++) {
+            if (d instanceof InsetDrawable) return d;
+            if (d instanceof DrawableWrapper dw) {
+                d = dw.getDrawable();
+            } else if (d instanceof RippleDrawable rd) {
+                Drawable bg = rd.findDrawableByLayerId(android.R.id.background);
+                if (bg == null || bg == d) break;
+                d = bg;
+            } else if (d instanceof LayerDrawable ld && ld.getNumberOfLayers() > 0) {
+                d = ld.getDrawable(0);
+            } else {
+                break;
+            }
+        }
+        return d;
+    }
+
+    private static int[] computeOriginInRoot(View root, View target) {
+        if (root instanceof ViewGroup rg && target != null) {
+            try {
+                Rect r = new Rect(0, 0, target.getWidth(), target.getHeight());
+                rg.offsetDescendantRectToMyCoords(target, r);
+                return new int[]{r.left, r.top};
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        int x = 0;
+        int y = 0;
+        View cur = target;
+        while (cur != null && cur != root) {
+            x += cur.getLeft();
+            y += cur.getTop();
+            ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return new int[]{x, y};
+    }
+
+    private static void installPressHook(
+            View keyCapView,
+            View animTarget,
+            ExpressiveKeyDrawable drawable,
             ExpressiveOverlayView overlay,
             ExpressiveGlOverlayView glView,
             boolean isSpecialKey) {
-        if (Boolean.TRUE.equals(keyView.getTag(TAG_TOUCH_HOOKED))) return;
-        keyView.setTag(TAG_TOUCH_HOOKED, Boolean.TRUE);
-        keyView.setOnTouchListener((v, event) -> {
-            ExpressiveConfig.Snapshot liveSnap = loadSnapshot(v.getContext());
-            if (!liveSnap.enabled) return false;
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                animateKeyPress(v, liveSnap.pressAnimPreset, liveSnap.animSpeedPercent, true);
-                ExpressiveAudioHapticsEngine.onKeyDown(v.getContext(), liveSnap, isSpecialKey);
-                if (overlay != null) {
-                    overlay.onTouchPoint(v.getLeft() + event.getX(), v.getTop() + event.getY(), true);
-                }
-                if (glView != null && glView.getWidth() > 0 && glView.getHeight() > 0) {
-                    glView.setTouchNormalized(
-                            (v.getLeft() + event.getX()) / glView.getWidth(),
-                            (v.getTop() + event.getY()) / glView.getHeight());
-                }
-                ExpressivePluginScriptEngine.dispatchEvent(
-                        v.getContext(),
-                        GboardFlagRuntimeContext.preferencesOrNull(),
-                        "key",
-                        "",
-                        v.getLeft() + event.getX(),
-                        v.getTop() + event.getY());
-            } else if (action == MotionEvent.ACTION_MOVE) {
-                if (overlay != null) {
-                    overlay.onTouchPoint(v.getLeft() + event.getX(), v.getTop() + event.getY(), false);
-                }
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                animateKeyPress(v, liveSnap.pressAnimPreset, liveSnap.animSpeedPercent, false);
+        drawable.setPressStateListener(pressed -> {
+            ExpressiveConfig.Snapshot liveSnap = loadSnapshot(keyCapView.getContext());
+            if (!liveSnap.enabled) return;
+            animateKeyPress(animTarget, liveSnap.pressAnimPreset, liveSnap.animSpeedPercent, pressed);
+            if (!pressed) return;
+            ExpressiveAudioHapticsEngine.onKeyDown(keyCapView.getContext(), liveSnap, isSpecialKey);
+            float cx = drawable.getKeyOriginX() + keyCapView.getWidth() * 0.5f;
+            float cy = drawable.getKeyOriginY() + keyCapView.getHeight() * 0.5f;
+            if (overlay != null) {
+                overlay.onTouchPoint(cx, cy, true);
             }
-            return false;
+            if (glView != null && glView.getWidth() > 0 && glView.getHeight() > 0) {
+                glView.setTouchNormalized(cx / glView.getWidth(), cy / glView.getHeight());
+            }
+            ExpressivePluginScriptEngine.dispatchEvent(
+                    keyCapView.getContext(),
+                    GboardFlagRuntimeContext.preferencesOrNull(),
+                    "key",
+                    "",
+                    cx,
+                    cy);
         });
+
+        if (!Boolean.TRUE.equals(animTarget.getTag(TAG_PRESS_HOOKED))) {
+            animTarget.setTag(TAG_PRESS_HOOKED, Boolean.TRUE);
+            animTarget.setOnTouchListener((v, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_MOVE && overlay != null) {
+                    ExpressiveConfig.Snapshot liveSnap = loadSnapshot(v.getContext());
+                    if (liveSnap.enabled && liveSnap.touchTrailEnabled) {
+                        int[] pt = computeOriginInRoot(activeRootRef.get(), v);
+                        overlay.onTouchPoint(pt[0] + event.getX(), pt[1] + event.getY(), false);
+                    }
+                }
+                return false;
+            });
+        }
     }
 
     private static void animateKeyPress(View view, ExpressiveConfig.PressAnimPreset anim,
             int speedPercent, boolean down) {
-        if (anim == ExpressiveConfig.PressAnimPreset.NONE) return;
+        if (view == null || anim == ExpressiveConfig.PressAnimPreset.NONE) return;
         float speedFactor = 100f / Math.max(25, speedPercent);
         long dur = Math.round((down ? 75f : 190f) * speedFactor);
         float density = view.getResources().getDisplayMetrics().density;
+        if (view.getWidth() > 0 && view.getHeight() > 0) {
+            view.setPivotX(view.getWidth() * 0.5f);
+            view.setPivotY(view.getHeight() * 0.5f);
+        }
         if (down) {
             view.animate()
                     .scaleX(anim.scaleX)
@@ -408,17 +762,169 @@ public final class ExpressiveKeyboardRuntime {
         }
     }
 
-    private static void restoreChildKeys(ViewGroup group) {
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View child = group.getChildAt(i);
-            Object orig = child.getTag(TAG_ORIG_BG);
-            if (orig instanceof Drawable d) {
-                child.setBackground(d);
-            }
-            if (child instanceof ViewGroup sub) {
-                restoreChildKeys(sub);
+    private static final class SoftKeyRole {
+        final boolean isAction;
+        final boolean isFunc;
+        final boolean isSpace;
+        final boolean isSquareAccent;
+
+        SoftKeyRole(boolean isAction, boolean isFunc, boolean isSpace, boolean isSquareAccent) {
+            this.isAction = isAction;
+            this.isFunc = isFunc;
+            this.isSpace = isSpace;
+            this.isSquareAccent = isSquareAccent;
+        }
+    }
+
+    private static SoftKeyRole detectSoftKeyRole(View softKeyView) {
+        if (softKeyView == null) return new SoftKeyRole(false, false, false, false);
+        StringBuilder tags = new StringBuilder();
+        collectTagHints(softKeyView, tags, 0);
+        String allTags = tags.toString();
+        boolean isAction = allTags.contains(".for-action-key");
+        boolean isSpace = allTags.contains(".space_bar");
+        boolean isSquareAccent = !isAction && !isSpace
+                && (allTags.contains(".for-mic") || allTags.contains(".access-point-menu-icon"));
+        boolean isFunc = !isAction && !isSpace
+                && (isSquareAccent || allTags.contains(".dark") || allTags.contains("func")
+                || isFunctionKeyContainer(softKeyView));
+        return new SoftKeyRole(isAction, isFunc, isSpace, isSquareAccent);
+    }
+
+    private static void collectTagHints(View v, StringBuilder out, int depth) {
+        if (v == null || depth > 4) return;
+        if (v.getTag() instanceof String s && !s.isEmpty()) {
+            out.append(' ').append(s);
+        }
+        if (v instanceof ViewGroup g) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                collectTagHints(g.getChildAt(i), out, depth + 1);
             }
         }
+    }
+
+    private static SoftKeyRole detectRoleForTagAndOwner(String tag, View owner) {
+        SoftKeyRole base = owner != null ? detectSoftKeyRole(owner)
+                : new SoftKeyRole(false, false, false, false);
+        return refineRoleFromTag(tag, base);
+    }
+
+    private static SoftKeyRole refineRoleFromTag(String tag, SoftKeyRole base) {
+        boolean isAction = base.isAction || tag.contains(".for-action-key");
+        boolean isSpace = base.isSpace || tag.contains(".space_bar");
+        boolean isSquareAccent = !isAction && !isSpace
+                && (base.isSquareAccent || tag.contains(".for-mic")
+                || tag.contains(".access-point-menu-icon"));
+        boolean isFunc = !isAction && !isSpace
+                && (base.isFunc || isSquareAccent || tag.contains(".dark") || tag.contains("func"));
+        return new SoftKeyRole(isAction, isFunc, isSpace, isSquareAccent);
+    }
+
+    private static boolean isFunctionKeyContainer(View softKeyView) {
+        if (softKeyView == null) return false;
+        int id = softKeyView.getId();
+        if (id != View.NO_ID) {
+            Boolean cached = FUNC_ID_CACHE.get(id);
+            if (cached != null) return cached;
+            boolean byName = false;
+            try {
+                String entry = softKeyView.getResources().getResourceEntryName(id);
+                if (entry != null) {
+                    String lower = entry.toLowerCase();
+                    byName = lower.contains("shift") || lower.contains("del")
+                            || lower.contains("backspace") || lower.contains("symbol")
+                            || lower.contains("switch") || lower.contains("smiley")
+                            || lower.contains("emoji") || lower.contains("globe")
+                            || lower.contains("language") || lower.contains("tab")
+                            || lower.contains("mic");
+                }
+            } catch (Throwable ignored) {
+            }
+            if (byName) {
+                FUNC_ID_CACHE.put(id, Boolean.TRUE);
+                return true;
+            }
+        }
+        // Icon-only keys without a primary letter label (e.g., Shift, Backspace, Globe)
+        boolean[] flags = new boolean[2]; // [hasText, hasIcon]
+        inspectContentShape(softKeyView, flags, 0);
+        return !flags[0] && flags[1];
+    }
+
+    private static void inspectContentShape(View v, boolean[] flags, int depth) {
+        if (v == null || depth > 4) return;
+        if (v instanceof TextView tv && tv.getVisibility() == View.VISIBLE) {
+            CharSequence txt = tv.getText();
+            if (txt != null && txt.length() > 0) flags[0] = true;
+        } else if (v instanceof ImageView iv && iv.getVisibility() == View.VISIBLE) {
+            String tag = iv.getTag() instanceof String ? (String) iv.getTag() : "";
+            if (!tag.contains(".background-icon") && iv.getDrawable() != null) {
+                flags[1] = true;
+            }
+        } else if (v instanceof ViewGroup g) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                inspectContentShape(g.getChildAt(i), flags, depth + 1);
+            }
+        }
+    }
+
+    private static View findEnclosingSoftKey(View view, View root) {
+        View cur = view;
+        while (cur != null && cur != root) {
+            String name = cur.getClass().getName();
+            if (name.endsWith("SoftKeyView")) {
+                return cur;
+            }
+            ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        if (view != null && view.getParent() instanceof ViewGroup parent && parent != root) {
+            String pTag = parent.getTag() instanceof String ? (String) parent.getTag() : "";
+            if (!isThemeSurfaceTag(pTag) && parent.getChildCount() <= 8) {
+                return parent;
+            }
+        }
+        return null;
+    }
+
+    private static View findEnclosingRoot(View view) {
+        View cur = view;
+        while (cur != null) {
+            if (cur.getTag() instanceof String tag) {
+                if (tag.contains(KEYBOARD_ROOT_TAG) || tag.equals(FLOATING_KEYBOARD_ROOT_TAG)) {
+                    return cur;
+                }
+            }
+            ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return null;
+    }
+
+    private static WindowState findStateForRoot(View root) {
+        if (root == null) return null;
+        synchronized (STATES) {
+            for (WindowState s : STATES.values()) {
+                if (s != null && s.rootRef.get() == root) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isThemeSurfaceTag(String tag) {
+        if (tag == null || tag.isEmpty()) return false;
+        return tag.equals(".keyboard-base-area")
+                || tag.equals(".keyboard-base-area.keyboard-outline")
+                || tag.contains(".keyboard-header-area")
+                || tag.contains(".keyboard-body-area")
+                || tag.startsWith(".candidates-area");
+    }
+
+    private static boolean isMicProtectionTag(String tag) {
+        return tag != null && (tag.equals(".background-icon.for-mic-protection")
+                || tag.startsWith(".background-icon.for-mic-protection."));
     }
 
     private static boolean isTargetKeyTag(String tag) {
@@ -445,6 +951,25 @@ public final class ExpressiveKeyboardRuntime {
             }
         }
         return null;
+    }
+
+    private static boolean canUseBackgroundBlur(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || context == null) {
+            return false;
+        }
+        try {
+            WindowManager wm = context.getSystemService(WindowManager.class);
+            return wm != null && wm.isCrossWindowBlurEnabled();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isBoundedSurface(Window window, View decor) {
+        if (window == null || decor == null) return false;
+        int dh = decor.getResources().getDisplayMetrics().heightPixels;
+        int sh = decor.getHeight();
+        return sh <= 0 || dh <= 0 || sh < (dh * 0.85f);
     }
 
     private static ExpressiveOverlayView reconcileOverlayView(ViewGroup root,
@@ -589,10 +1114,8 @@ public final class ExpressiveKeyboardRuntime {
         }
     }
 
-    private static Bitmap renderBackdropSample(Drawable d, int w, int h) {
+    private static Bitmap renderBackdropSample(Drawable d, int sw, int sh) {
         try {
-            int sw = Math.min(360, Math.max(64, w));
-            int sh = Math.min(220, Math.max(64, h));
             Bitmap bmp = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bmp);
             d.setBounds(0, 0, sw, sh);
@@ -608,43 +1131,56 @@ public final class ExpressiveKeyboardRuntime {
         private final ExpressiveSkinModel.ParsedSkin skin;
         private final Bitmap photo;
         private final float density;
+        private final boolean overWindowBlur;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         BackdropDrawable(ExpressiveConfig.Snapshot snap, ExpressiveSkinModel.ParsedSkin skin,
-                Bitmap photo, float density) {
+                Bitmap photo, float density, boolean overWindowBlur) {
             this.snap = snap;
             this.skin = skin;
             this.photo = photo;
             this.density = density;
+            this.overWindowBlur = overWindowBlur;
         }
 
         @Override
         public void draw(Canvas canvas) {
-            android.graphics.Rect b = getBounds();
+            Rect b = getBounds();
             if (b.width() <= 0 || b.height() <= 0) return;
 
-            ExpressiveSkinModel.SkinFill bg = skin.keyboardBackground;
-            if (bg.kind == ExpressiveSkinModel.SkinFill.Kind.GRADIENT && bg.colors.length >= 2) {
-                double rad = Math.toRadians(bg.angle);
-                float dx = (float) Math.cos(rad) * b.width() * 0.5f;
-                float dy = (float) Math.sin(rad) * b.height() * 0.5f;
-                paint.setShader(new LinearGradient(
-                        b.centerX() - dx, b.centerY() - dy,
-                        b.centerX() + dx, b.centerY() + dy,
-                        bg.colors, null, Shader.TileMode.CLAMP));
-                canvas.drawRect(b, paint);
+            if (overWindowBlur) {
+                float bgFactor = snap.keyboardOpacityPercent / 100f;
+                int tint = skin.blurTint != null
+                        ? ExpressiveConfig.Snapshot.withAlpha(skin.blurTint, bgFactor)
+                        : ExpressiveConfig.Snapshot.withAlpha(skin.backgroundColor, 0.55f * bgFactor);
                 paint.setShader(null);
-            } else {
-                paint.setColor(bg.primaryColor());
+                paint.setColor(tint);
                 canvas.drawRect(b, paint);
-            }
-
-            if (photo != null && !photo.isRecycled()) {
-                android.graphics.RectF dst = new android.graphics.RectF(b);
-                canvas.drawBitmap(photo, null, dst, paint);
-                if (snap.photoDimPercent > 0) {
-                    paint.setColor(Color.argb(Math.round(255 * (snap.photoDimPercent / 100f)), 0, 0, 0));
+            } else {
+                ExpressiveSkinModel.SkinFill bg = skin.keyboardBackground;
+                if (bg.kind == ExpressiveSkinModel.SkinFill.Kind.GRADIENT && bg.colors.length >= 2) {
+                    double rad = Math.toRadians(bg.angle);
+                    float dx = (float) Math.cos(rad) * b.width() * 0.5f;
+                    float dy = (float) Math.sin(rad) * b.height() * 0.5f;
+                    paint.setShader(new LinearGradient(
+                            b.centerX() - dx, b.centerY() - dy,
+                            b.centerX() + dx, b.centerY() + dy,
+                            bg.colors, null, Shader.TileMode.CLAMP));
                     canvas.drawRect(b, paint);
+                    paint.setShader(null);
+                } else {
+                    paint.setShader(null);
+                    paint.setColor(bg.primaryColor());
+                    canvas.drawRect(b, paint);
+                }
+
+                if (photo != null && !photo.isRecycled()) {
+                    android.graphics.RectF dst = new android.graphics.RectF(b);
+                    canvas.drawBitmap(photo, null, dst, paint);
+                    if (snap.photoDimPercent > 0) {
+                        paint.setColor(Color.argb(Math.round(255 * (snap.photoDimPercent / 100f)), 0, 0, 0));
+                        canvas.drawRect(b, paint);
+                    }
                 }
             }
 
@@ -652,10 +1188,20 @@ public final class ExpressiveKeyboardRuntime {
                 float cx = b.left + b.width() * orb.x;
                 float cy = b.top + b.height() * orb.y;
                 float r = Math.max(b.width(), b.height()) * orb.r;
+                int orbCol = overWindowBlur
+                        ? ExpressiveConfig.Snapshot.withAlpha(orb.color, 0.55f)
+                        : orb.color;
                 paint.setShader(new RadialGradient(cx, cy, r,
-                        new int[]{orb.color, Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
+                        new int[]{orbCol, Color.TRANSPARENT}, null, Shader.TileMode.CLAMP));
                 canvas.drawCircle(cx, cy, r, paint);
                 paint.setShader(null);
+            }
+
+            if (skin.edgeColor != null) {
+                paint.setShader(null);
+                paint.setColor(skin.edgeColor);
+                paint.setStrokeWidth(Math.max(1f, density));
+                canvas.drawLine(b.left, b.top + density * 0.5f, b.right, b.top + density * 0.5f, paint);
             }
         }
 

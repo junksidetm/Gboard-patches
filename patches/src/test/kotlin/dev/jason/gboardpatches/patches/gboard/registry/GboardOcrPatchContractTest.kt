@@ -34,21 +34,15 @@ class GboardOcrPatchContractTest {
         assertTrue(!keyboardGroup.contains("GboardLatinGlobeKeyIgnoreIntervalSettingsFeature"))
         assertTrue(availability.contains("FEATURE_OCR_SCAN_TEXT"))
         assertTrue(availability.contains("dev.jason.gboardpatches.feature.ocr_scan_text"))
-        assertTrue(settingsText.contains(">OCR / 掃描文字</string>"))
+        assertTrue(settingsText.contains(">OCR / Scan Text</string>"))
         assertTrue(settingsText.contains(
             ">Control the backend engine used for text " +
                 "recognition.</string>",
         ))
-        assertTrue(settingsText.contains(">控制文字辨識的後端引擎。</string>"))
-        assertTrue(settingsText.contains(">文字辨識後端引擎</string>"))
         assertTrue(settingsText.contains("gboard_patches_ocr_header_summary"))
         assertTrue(settingsText.contains(
             ">Official models must be downloaded through Google " +
                 "Play services.</string>",
-        ))
-        assertTrue(settingsText.contains(
-            ">需要透過 Google Play services " +
-                "下載官方模型</string>",
         ))
         assertTrue(!settingsText.contains("gboard_patches_ocr_engine_summary"))
         assertTrue(
@@ -85,7 +79,6 @@ class GboardOcrPatchContractTest {
                 "GboardPatchesFeatureAvailability.java"
         val SETTINGS_TEXTS = listOf(
             "extensions/extension/src/main/settings-text/values/gboard_settings_strings.xml",
-            "extensions/extension/src/main/settings-text/values-b+zh+Hant/gboard_settings_strings.xml",
         )
         const val README = "README.md"
     }

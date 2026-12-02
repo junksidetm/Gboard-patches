@@ -1,35 +1,35 @@
 /* @plugin
 {
   "id": "builtin.effects",
-  "name": "Эффекты",
+  "name": "Effects",
   "version": "1.0",
   "author": "Expressive Keyboard",
-  "description": "Пример мода на API 4: искры и жидкость отскакивают от клавиш и реагируют на палец, шейдер, наклон клавиатуры. Настройки разбиты на вкладки, есть пресеты.",
+  "description": "API 4 sample plugin: sparks and liquid bounce off keys and respond to touch, shader wave, and device tilt. Includes tabbed settings and presets.",
   "icon": "@magic",
   "enabledByDefault": false,
   "permissions": ["sensors"],
   "config": [
-    { "type": "tab", "title": "Частицы" },
-    { "id": "sparks", "title": "Искры под пальцем", "type": "toggle", "default": true },
-    { "id": "spark_color", "title": "Цвет искр", "type": "color", "default": "#FFB74D", "showIf": "sparks" },
-    { "id": "liquid", "title": "Жидкость", "type": "toggle", "default": false, "description": "Течёт вслед за наклоном телефона и обтекает клавиши" },
-    { "type": "section", "title": "Настройка жидкости", "collapsed": true },
-    { "id": "liquid_count", "title": "Количество", "type": "slider", "min": 200, "max": 3000, "step": 100, "default": 1000, "showIf": "liquid" },
-    { "id": "liquid_color", "title": "Цвет", "type": "color", "default": "#664FC3F7", "showIf": "liquid" },
+    { "type": "tab", "title": "Particles" },
+    { "id": "sparks", "title": "Touch sparks", "type": "toggle", "default": true },
+    { "id": "spark_color", "title": "Spark color", "type": "color", "default": "#FFB74D", "showIf": "sparks" },
+    { "id": "liquid", "title": "Liquid", "type": "toggle", "default": false, "description": "Flows with device tilt and around keys" },
+    { "type": "section", "title": "Liquid settings", "collapsed": true },
+    { "id": "liquid_count", "title": "Count", "type": "slider", "min": 200, "max": 3000, "step": 100, "default": 1000, "showIf": "liquid" },
+    { "id": "liquid_color", "title": "Color", "type": "color", "default": "#664FC3F7", "showIf": "liquid" },
 
-    { "type": "tab", "title": "Шейдер" },
-    { "id": "wave", "title": "Волна по клавиатуре", "type": "toggle", "default": false, "description": "Android 13 и новее" },
-    { "id": "wave_power", "title": "Сила волны", "type": "slider", "min": 1, "max": 16, "step": 1, "default": 4, "showIf": "wave" },
+    { "type": "tab", "title": "Shader" },
+    { "id": "wave", "title": "Keyboard wave", "type": "toggle", "default": false, "description": "Android 13 and newer" },
+    { "id": "wave_power", "title": "Wave strength", "type": "slider", "min": 1, "max": 16, "step": 1, "default": 4, "showIf": "wave" },
 
-    { "type": "tab", "title": "Наклон" },
-    { "id": "parallax", "title": "Наклон за телефоном", "type": "toggle", "default": false },
-    { "id": "parallax_power", "title": "Сила наклона", "type": "slider", "min": 2, "max": 30, "step": 1, "default": 10, "showIf": "parallax" },
+    { "type": "tab", "title": "Tilt" },
+    { "id": "parallax", "title": "Tilt with phone", "type": "toggle", "default": false },
+    { "id": "parallax_power", "title": "Tilt strength", "type": "slider", "min": 2, "max": 30, "step": 1, "default": 10, "showIf": "parallax" },
 
-    { "type": "tab", "title": "Пресеты" },
-    { "id": "preset_calm", "type": "preset", "title": "Спокойный", "values": { "sparks": false, "liquid": false, "wave": false, "parallax": false } },
-    { "id": "preset_dev", "type": "preset", "title": "Всё сразу", "values": { "sparks": true, "liquid": true, "wave": true, "parallax": true, "wave_power": 6 } },
-    { "id": "import", "title": "Свой пресет (JSON)", "type": "textarea", "hint": "{ \"sparks\": true, \"liquid\": false }",
-      "description": "Вставьте текст и нажмите галочку" }
+    { "type": "tab", "title": "Presets" },
+    { "id": "preset_calm", "type": "preset", "title": "Calm", "values": { "sparks": false, "liquid": false, "wave": false, "parallax": false } },
+    { "id": "preset_dev", "type": "preset", "title": "All active", "values": { "sparks": true, "liquid": true, "wave": true, "parallax": true, "wave_power": 6 } },
+    { "id": "import", "title": "Custom preset (JSON)", "type": "textarea", "hint": "{ \"sparks\": true, \"liquid\": false }",
+      "description": "Paste JSON and tap the checkmark" }
   ]
 }
 */
@@ -80,13 +80,13 @@ kb.on("option", function (e) {
     try {
       kb.setConfigs(JSON.parse(e.value));
     } catch (err) {
-      kb.toast("Пресет: это не JSON");
+      kb.toast("Preset: invalid JSON");
     }
     return;
   }
   apply();
 });
 
-// при загрузке клавиатура может быть ещё без размеров: жидкость заполнит её при показе
+// Keyboard dimensions may not be initialized on load; liquid fills when shown.
 kb.on("show", apply);
 apply();

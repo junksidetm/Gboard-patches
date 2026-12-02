@@ -1,6 +1,9 @@
 package dev.jason.gboardpatches.extension.expressive;
 
+import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Color;
+import android.os.Build;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -319,18 +322,23 @@ public final class ExpressiveSkinModel {
     }
 
     public static ParsedSkin resolveForSnapshot(ExpressiveConfig.Snapshot snap, boolean darkTheme) {
+        return resolveForSnapshot(null, snap, darkTheme);
+    }
+
+    public static ParsedSkin resolveForSnapshot(Context context, ExpressiveConfig.Snapshot snap,
+            boolean darkTheme) {
         if (snap == null) {
             snap = ExpressiveSettings.defaultSnapshot();
         }
         String skinId = snap.activeSkinId;
         JSONObject skinRoot = loadSkinJson(skinId, darkTheme);
         if (skinRoot == null) {
-            return defaultExpressiveSkin(snap, darkTheme);
+            return defaultExpressiveSkin(context, snap, darkTheme);
         }
         List<DeclaredOption> options = parseDeclaredOptions(skinRoot);
         JSONObject patched = applyOptionPatches(skinRoot, options, snap.activeSkinOptions);
         String styleTitle = snap.designStyle != null ? snap.designStyle.title : "Expressive";
-        ParsedSkin parsed = parseSkinObject(skinId, styleTitle, patched, snap);
+        ParsedSkin parsed = parseSkinObject(context, skinId, styleTitle, patched, snap, darkTheme);
         return applySnapshotOverrides(parsed, snap);
     }
 
@@ -465,17 +473,18 @@ public final class ExpressiveSkinModel {
         }
     }
 
-    private static ParsedSkin parseSkinObject(String id, String name, JSONObject skin,
-            ExpressiveConfig.Snapshot snap) {
+    private static ParsedSkin parseSkinObject(Context context, String id, String name,
+            JSONObject skin, ExpressiveConfig.Snapshot snap, boolean darkTheme) {
         JSONObject kb = skin.optJSONObject("keyboard");
         JSONObject colors = skin.optJSONObject("colors");
-        int bgCol = parseColor(colors, "background", snap.designStyle.previewBackgroundColor);
-        int keyCol = parseColor(colors, "key", snap.designStyle.previewKeyColor);
-        int keyTextCol = parseColor(colors, "keyText", snap.designStyle.previewTextColor);
-        int funcCol = parseColor(colors, "func", keyCol);
+        int[] m3 = resolvePalette(context, snap, darkTheme);
+        int bgCol = parseColor(colors, "background", m3[0]);
+        int keyCol = parseColor(colors, "key", m3[1]);
+        int keyTextCol = parseColor(colors, "keyText", m3[2]);
+        int funcCol = parseColor(colors, "func", colors != null && colors.has("key") ? keyCol : m3[3]);
         int funcTextCol = parseColor(colors, "funcText", keyTextCol);
-        int accentCol = parseColor(colors, "accent", snap.designStyle.previewAccentColor);
-        int accentTextCol = parseColor(colors, "accentText", Color.WHITE);
+        int accentCol = parseColor(colors, "accent", m3[4]);
+        int accentTextCol = parseColor(colors, "accentText", m3[5]);
 
         SkinFill kbBg = kb != null ? parseFill(kb.opt("background"), bgCol) : new SkinFill(SkinFill.Kind.SOLID, new int[]{bgCol}, 90f, false, null, 10f, 1);
         float windowBlur = kb != null ? (float) kb.optDouble("windowBlur", 0.0) : 0f;
@@ -594,31 +603,72 @@ public final class ExpressiveSkinModel {
         return new SkinFill(SkinFill.Kind.SOLID, new int[]{fallback}, 90f, false, null, 10f, 1);
     }
 
-    private static ParsedSkin defaultExpressiveSkin(ExpressiveConfig.Snapshot snap, boolean dark) {
-        int bg = dark ? 0xFF141218 : 0xFFF6F2FA;
+    /**
+     * Resolves [bg, key, keyText, func, accent, accentText] honoring Material You (API 31+)
+     * when enabled, and dark/light Material 3 fallbacks otherwise.
+     */
+    private static int[] resolvePalette(Context context, ExpressiveConfig.Snapshot snap,
+            boolean dark) {
+        int bg = dark ? 0xFF141218 : 0xFFF3EFF7;
         int key = dark ? 0xFF2B2930 : 0xFFFFFFFF;
         int text = dark ? 0xFFE6E1E5 : 0xFF1D1B20;
-        int func = dark ? 0xFF4A4458 : 0xFFE8DEF8;
+        int func = dark ? 0xFF4A4458 : 0xFFE4DCF0;
         int accent = dark ? 0xFFD0BCFF : 0xFF6750A4;
         int accentText = dark ? 0xFF381E72 : 0xFFFFFFFF;
 
+        if (snap != null && snap.materialYouEnabled && context != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                Resources res = context.getResources();
+                Resources.Theme theme = context.getTheme();
+                bg = res.getColor(dark ? android.R.color.system_neutral1_900
+                        : android.R.color.system_neutral2_50, theme);
+                key = res.getColor(dark ? android.R.color.system_neutral1_800
+                        : android.R.color.system_neutral1_0, theme);
+                text = res.getColor(dark ? android.R.color.system_neutral1_100
+                        : android.R.color.system_neutral1_900, theme);
+                func = res.getColor(dark ? android.R.color.system_accent2_700
+                        : android.R.color.system_accent2_100, theme);
+                accent = res.getColor(dark ? android.R.color.system_accent1_200
+                        : android.R.color.system_accent1_600, theme);
+                accentText = res.getColor(dark ? android.R.color.system_accent1_900
+                        : android.R.color.system_neutral1_0, theme);
+            } catch (Throwable ignored) {
+            }
+        }
+        return new int[]{bg, key, text, func, accent, accentText};
+    }
+
+    private static ParsedSkin defaultExpressiveSkin(Context context, ExpressiveConfig.Snapshot snap,
+            boolean dark) {
+        int[] p = resolvePalette(context, snap, dark);
+        int bg = p[0];
+        int key = p[1];
+        int text = p[2];
+        int func = p[3];
+        int accent = p[4];
+        int accentText = p[5];
+
+        float corner = snap.keyCornerDp;
+        float pressedCorner = Math.min(26f, corner * 1.35f);
+        float enterPressedCorner = Math.max(8f, corner * 0.65f);
         Map<String, KeyStyle> styles = new LinkedHashMap<>();
         styles.put("*", new KeyStyle(SkinMaterial.SOLID, SkinShape.ROUNDED,
                 new SkinFill(SkinFill.Kind.SOLID, new int[]{key}, 90f, false, null, 10f, 1),
                 new SkinFill(SkinFill.Kind.SOLID, new int[]{func}, 90f, false, null, 10f, 1),
                 text, text, null, 0f, BorderStyle.SOLID, LabelEffect.NONE,
-                snap.keyCornerDp, snap.keyCornerDp * 0.7f, 2f, null, 0f, 0f, 1f, snap.fontWeight, null));
+                corner, pressedCorner, 1.5f, null, 0f, 0f, 1f, snap.fontWeight, null));
         styles.put("func", new KeyStyle(SkinMaterial.SOLID, SkinShape.ROUNDED,
                 new SkinFill(SkinFill.Kind.SOLID, new int[]{func}, 90f, false, null, 10f, 1),
                 null, text, null, null, 0f, BorderStyle.SOLID, LabelEffect.NONE,
-                snap.keyCornerDp, null, 2f, null, 0f, 0f, 1f, snap.fontWeight, null));
-        styles.put("enter", new KeyStyle(SkinMaterial.SOLID, SkinShape.WAVY,
+                corner, pressedCorner, 1.5f, null, 0f, 0f, 1f, snap.fontWeight, null));
+        styles.put("enter", new KeyStyle(SkinMaterial.SOLID, SkinShape.PILL,
                 new SkinFill(SkinFill.Kind.SOLID, new int[]{accent}, 90f, false, null, 10f, 1),
                 null, accentText, null, null, 0f, BorderStyle.SOLID, LabelEffect.NONE,
-                snap.keyCornerDp, null, 3f, null, 0f, 0f, 1f, snap.fontWeight, null));
+                corner, enterPressedCorner, 2f, null, 0f, 0f, 1f, snap.fontWeight, null));
         return new ParsedSkin("builtin.expressive", "Material 3 Expressive",
                 new SkinFill(SkinFill.Kind.SOLID, new int[]{bg}, 90f, false, null, 10f, 1),
-                0f, null, null, accent, snap.keyCornerDp, Collections.emptyList(),
+                0f, null, null, accent, corner, Collections.emptyList(),
                 bg, key, text, func, text, accent, accentText, styles, Collections.emptyList());
     }
 
@@ -636,15 +686,21 @@ public final class ExpressiveSkinModel {
                 ? new SkinFill(SkinFill.Kind.SOLID, new int[]{bgColor}, 90f, false, null, 10f, 1).withAlphaFactor(bgAlpha)
                 : skin.keyboardBackground.withAlphaFactor(bgAlpha);
 
+        boolean cornerCustomized = snap.designStyle == null
+                || Math.abs(snap.keyCornerDp - snap.designStyle.defaultCornerDp) > 0.1f;
+
         Map<String, KeyStyle> nextStyles = new LinkedHashMap<>();
         for (Map.Entry<String, KeyStyle> entry : skin.keyStyles.entrySet()) {
             KeyStyle st = entry.getValue();
+            String role = entry.getKey();
+            boolean isFuncRole = "func".equals(role) || "shift".equals(role);
+            boolean isEnterRole = "enter".equals(role);
             SkinFill fill = st.fill != null ? st.fill.withAlphaFactor(keyAlpha) : null;
-            if (snap.useCustomColors && "*".equals(entry.getKey())) {
+            if (snap.useCustomColors && "*".equals(role)) {
                 fill = new SkinFill(SkinFill.Kind.SOLID, new int[]{keyColor}, 90f, false, null, 10f, 1).withAlphaFactor(keyAlpha);
-            } else if (snap.useCustomColors && ("func".equals(entry.getKey()) || "shift".equals(entry.getKey()))) {
+            } else if (snap.useCustomColors && isFuncRole) {
                 fill = new SkinFill(SkinFill.Kind.SOLID, new int[]{funcColor}, 90f, false, null, 10f, 1).withAlphaFactor(keyAlpha);
-            } else if (snap.useCustomColors && "enter".equals(entry.getKey())) {
+            } else if (snap.useCustomColors && isEnterRole) {
                 fill = new SkinFill(SkinFill.Kind.SOLID, new int[]{accent}, 90f, false, null, 10f, 1).withAlphaFactor(keyAlpha);
             }
             BorderStyle borderStyle = st.borderStyle;
@@ -655,24 +711,32 @@ public final class ExpressiveSkinModel {
 
             GlassSpec g = st.glass;
             if (g != null || snap.designStyle == ExpressiveConfig.DesignStyle.GLASS) {
+                boolean useSkinGlass = g != null && snap.designStyle != ExpressiveConfig.DesignStyle.GLASS;
                 g = new GlassSpec(
                         g != null ? g.blur : 16f,
-                        snap.glassRefractionPercent / 100f,
-                        (snap.glassDispersionPercent / 100f) * 0.25f,
-                        snap.glassHighlightPercent / 100f,
-                        snap.glassRimPercent / 100f,
-                        snap.glassFrostPercent / 100f,
-                        snap.glassGrainPercent / 100f,
+                        useSkinGlass ? g.refraction : (snap.glassRefractionPercent / 100f),
+                        useSkinGlass ? g.dispersion : ((snap.glassDispersionPercent / 100f) * 0.25f),
+                        useSkinGlass ? g.highlight : (snap.glassHighlightPercent / 100f),
+                        useSkinGlass ? g.rim : (snap.glassRimPercent / 100f),
+                        useSkinGlass ? g.frost : (snap.glassFrostPercent / 100f),
+                        useSkinGlass ? g.grain : (snap.glassGrainPercent / 100f),
                         g != null ? g.liquid : 0.7f,
                         keyAlpha,
                         g != null ? g.tint : null);
             }
-            nextStyles.put(entry.getKey(), new KeyStyle(
+            Float effectiveRadius = (st.radiusDp != null && !cornerCustomized)
+                    ? st.radiusDp
+                    : Float.valueOf(snap.keyCornerDp);
+            Integer effectiveTextColor = snap.useCustomColors
+                    ? (isFuncRole ? Integer.valueOf(funcText)
+                    : (isEnterRole ? st.textColor : Integer.valueOf(keyText)))
+                    : st.textColor;
+            nextStyles.put(role, new KeyStyle(
                     st.material, st.shape, fill, st.pressedFill,
-                    snap.useCustomColors ? Integer.valueOf(keyText) : st.textColor,
+                    effectiveTextColor,
                     st.pressedTextColor, st.borderColor, bw, borderStyle,
                     snap.fontStyle == ExpressiveConfig.FontStyle.DOT_MATRIX ? LabelEffect.DOTS : st.labelEffect,
-                    snap.keyCornerDp, st.pressedRadiusDp, st.shadowDp, st.glowColor, st.glowRadiusDp,
+                    effectiveRadius, st.pressedRadiusDp, st.shadowDp, st.glowColor, st.glowRadiusDp,
                     st.insetDp, st.fontScale, st.fontWeight, g));
         }
 

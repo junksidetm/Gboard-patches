@@ -35,14 +35,11 @@ public class GboardEditingAccessPointLabelsTest {
         GboardPatchesSettings.setStorage(null);
     }
 
-    @Test public void labelsFollowThePatchesLanguage() {
+    @Test public void labelsAlwaysResolveToEnglishRegardlessOfPreference() {
         useLanguage("zh-Hant");
-        String[] expected = {"全選", "複製", "剪下", "貼上", "向前刪除", "純文字貼上", "行首", "行尾",
-                "Tab", "向左", "向右", "向上", "向下"};
-        EditorAction[] actions = EditorAction.values();
-        assertEquals(expected.length, actions.length);
-        for (int i = 0; i < actions.length; i++) {
-            assertEquals(expected[i], GboardEditingAccessPointsContribution.label(context, actions[i]));
+        for (EditorAction action : EditorAction.values()) {
+            assertEquals(GboardEditingAccessPointsContribution.label(action),
+                    GboardEditingAccessPointsContribution.label(context, action));
         }
     }
 
@@ -54,27 +51,17 @@ public class GboardEditingAccessPointLabelsTest {
         }
     }
 
-    @Test public void everyBuiltInLanguageTranslatesEveryLabel() {
-        for (String tag : GboardSettingsLocaleManager.supportedLanguageTags()) {
-            if ("en".equals(tag)) continue;
-            for (EditorAction action : EditorAction.values()) {
-                if (action == EditorAction.TAB) continue;
-                assertNotEquals(tag + " lacks " + action.token,
-                        GboardEditingAccessPointsContribution.label(action),
-                        GboardSettingsText.getInLanguage(
-                                GboardEditingAccessPointsContribution.labelRes(action), tag));
-            }
+    @Test public void englishTranslatesEveryLabel() {
+        for (EditorAction action : EditorAction.values()) {
+            String label = GboardSettingsText.getInLanguage(
+                    GboardEditingAccessPointsContribution.labelRes(action), "en");
+            assertEquals(GboardEditingAccessPointsContribution.label(action), label);
         }
     }
 
     @Test public void tabFollowsGboardsKeyName() {
-        String[][] expected = {
-                {"en", "Tab"}, {"zh-Hant", "Tab"}, {"ja", "Tab"}, {"ru", "Tab"},
-                {"es", "Tabulador"}, {"fr", "Tabulation"}, {"de", "Tabulatortaste"}, {"tr", "Sekme"}};
         int labelRes = GboardEditingAccessPointsContribution.labelRes(EditorAction.TAB);
-        for (String[] entry : expected) {
-            assertEquals(entry[0], entry[1], GboardSettingsText.getInLanguage(labelRes, entry[0]));
-        }
+        assertEquals("Tab", GboardSettingsText.getInLanguage(labelRes, "en"));
     }
 
     @Test public void unavailableSettingsFallBackToTheDeviceLanguage() {

@@ -3,7 +3,7 @@
   "name": "Nothing",
   "version": "2.0",
   "author": "Expressive Keyboard",
-  "description": "В стиле Nothing: чистый монохром, буквы из точек как на точечной матрице, едва заметная точечная сетка и красный Enter. Тёмная и светлая версия; контуры из точек — в настройках темы.",
+  "description": "Nothing style: pure monochrome, dot-matrix labels, subtle dotted grid, and red Enter key. Dark and light themes; dotted outlines in theme options.",
   "icon": "⚪",
   "skin": {
     "keyboard": {
@@ -139,7 +139,7 @@
     "options": [
       {
         "id": "dotLabels",
-        "title": "Буквы из точек",
+        "title": "Dotted labels",
         "type": "toggle",
         "default": true,
         "off": {
@@ -154,7 +154,7 @@
       },
       {
         "id": "dotBorders",
-        "title": "Контуры из точек",
+        "title": "Dotted outlines",
         "type": "toggle",
         "default": false,
         "on": {
@@ -182,7 +182,7 @@
       },
       {
         "id": "redEnter",
-        "title": "Красный Enter",
+        "title": "Red Enter",
         "type": "toggle",
         "default": true,
         "off": {
@@ -207,17 +207,17 @@
       },
       {
         "id": "grid",
-        "title": "Фон",
+        "title": "Background",
         "type": "choice",
         "default": "dots",
         "choices": [
           {
             "id": "dots",
-            "title": "Точечная сетка"
+            "title": "Dot grid"
           },
           {
             "id": "plain",
-            "title": "Однотонный",
+            "title": "Solid",
             "patch": {
               "keyboard": {
                 "background": "#F2F2F2"

@@ -105,10 +105,6 @@ class GboardBackupRestorePatchContractTest {
         assertTrue(text.contains(
             ">Export or restore Patches settings and Gboard data</string>",
         ))
-        assertTrue(text.contains(">備份與還原</string>"))
-        assertTrue(text.contains(
-            ">匯出或還原 Patches 設定與 Gboard 資料</string>",
-        ))
     }
 
     private fun parseManifest(xml: String) = DocumentBuilderFactory.newInstance().apply {
@@ -134,7 +130,6 @@ class GboardBackupRestorePatchContractTest {
                 "GboardMoreSettingsGroupFeature.java"
         val SETTINGS_TEXT_PATHS = listOf(
             "extensions/extension/src/main/settings-text/values/gboard_settings_strings.xml",
-            "extensions/extension/src/main/settings-text/values-b+zh+Hant/gboard_settings_strings.xml",
         )
     }
 }
