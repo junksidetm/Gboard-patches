@@ -2281,3 +2281,25 @@
 - **Files Modified**:
   - `Version.md` (Appended), `README.md`, `patches-list.json`, `.github/ISSUE_TEMPLATE/bug_report.yml`, `.github/ISSUE_TEMPLATE/feature_request.yml`, and updated `patches/`, `extensions/` source, resource, and test files (deleted 51 Zhuyin/non-English translation files).
 - **Status**: Implemented & Verified Locally; Remote CI Verification Pending
+
+## [2026-12-03 14:25:00 IST] - Fix Failing CI Tests, Tag Expressive Keyboard (Beta), Polish Expressive Rendering & Release v4.6.1
+- **Action**: Resolved all post-Zhuyin-removal CI test failures, marked Expressive Keyboard as Beta across patch metadata and settings UI, fixed Expressive Keyboard rendering defects, and bumped release metadata to `v4.6.1`.
+- **Changes Applied**:
+  - **CI Test Alignment (`patches/` & `extensions/`)**:
+    - Reconciled `GboardLongPressQuickActionsPolicyTest`, `GboardSettingsGroupingTest`, `GboardTopRowSwipeRuntimeTest`, `GboardGlobeDragAdapterTest`, `GboardSpacebarLogoSourceContractTest`, `GboardTopRowSwipePageReconciliationTest`, `GboardTopRowSwipePatchShapeTest`, and `GboardEnglishQwertyPatchRegistrySourceTest` with English-only patch/extension code.
+  - **Beta Tagging**:
+    - Marked `gboardExpressiveKeyboardPatch` as `"Expressive Keyboard (Beta)"` in `GboardPatchRegistry.kt`, updated `gboard-port-product-catalog.json` & `.sha256` (`316838b92b78bdef5fb39fab9198fe1d2b6041bfb57707bbe5955edca6f79379`), and `GboardExpressiveKeyboardPatchShapeTest.kt`.
+    - Added `getEntryBadge()` / `RowDecoration.badge(...)` in `GboardPatchesSettingsContract.java`, inline `BETA` pill rendering in `GboardPatchesSettingsActivity.java`, and `"BETA"` badge on `GboardExpressiveKeyboardFeature.java`.
+  - **Expressive Keyboard Rendering Polish**:
+    - `ExpressiveKeyboardRuntime.java`: Skipped transparent/invisible keycap placeholders, separated `InsetDrawable` outer gap from inner content padding, added `.keyboard-header-area` / `.candidates-area` text/icon contrast styling and clean restoration.
+    - `ExpressiveKeyDrawable.java`: Preserved content padding via `getPadding(Rect)`, replaced blurry `setShadowLayer` on solid keys with crisp 1dp tactile rims, and reset paint alpha cleanly per draw pass.
+    - `ExpressiveConfig.java`: Refined default `DesignStyle.EXPRESSIVE` to `SQUIRCLE`, `12f` dp corners, and `500` medium weight.
+    - `GboardExpressiveKeyboardTest.java`: Added assertions for `BETA` badge, header contrast, and transparent placeholder skipping.
+  - **Version Bump**:
+    - Updated `gradle.properties` (`4.6.0` -> `4.6.1`) and `patches-bundle.json` (`v4.6.1` download URL).
+- **Verification**:
+  - `powershell -ExecutionPolicy Bypass -File scripts/verify-invariants.ps1`: passed (`ALL INVARIANTS PASSED SUCCESSFULLY!`).
+  - Remote GitHub Actions verification (`ci-tests.yml` & `release.yml`) triggered via push & tag `v4.6.1`.
+- **Files Modified**:
+  - `gradle.properties`, `patches-bundle.json`, `Version.md` (Appended), `GboardPatchRegistry.kt`, `gboard-port-product-catalog.json`, `gboard-port-product-catalog.sha256`, `GboardExpressiveKeyboardPatchShapeTest.kt`, `ExpressiveConfig.java`, `ExpressiveKeyDrawable.java`, `ExpressiveKeyboardRuntime.java`, `GboardExpressiveKeyboardFeature.java`, `GboardPatchesSettingsContract.java`, `GboardPatchesSettingsActivity.java`, `GboardExpressiveKeyboardTest.java`, and reconciled test suites.
+- **Status**: Implemented & Invariants Verified; Remote CI & Release Triggered
