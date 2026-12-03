@@ -2323,3 +2323,14 @@
   - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/symbolfooter/GboardSymbolFooterOrderSettingsFeatureTest.java`
   - `Version.md` (Appended)
 - **Status**: Fixed & Pushed; Awaiting Remote CI Green Confirmation
+
+
+## [2026-12-03 17:02:00 IST] - Confirmed v4.6.1 Remote CI Green & Synchronized Mirrors (GitLab & Codeberg)
+- **Action**: Verified both `Unit Tests & Invariants` (Run `47074026494`) and `Release Gboard Patches` (Run `47074026577`) passed on commit `857c3b8`, verified live `v4.6.1` release asset `patches-4.6.1.mpp`, and synchronized `main` and tags across `origin` (GitHub), `gitlab`, and `codeberg` mirrors.
+- **Verification**:
+  - Local `scripts/verify-invariants.ps1`: All 5 fork invariants passed.
+  - Remote `Unit Tests & Invariants`: `success` (`47074026494`).
+  - Remote `Release Gboard Patches`: `success` (`47074026577`), `v4.6.1` live with `Expressive Keyboard (Beta)` tagging and rendering fixes.
+- **Files Modified**:
+  - `Version.md` (Appended)
+- **Status**: 100% (Verified & Synced Across Mirrors)
