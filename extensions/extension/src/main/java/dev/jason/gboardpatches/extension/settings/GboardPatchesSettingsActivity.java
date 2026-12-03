@@ -4381,7 +4381,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         LinearLayout textColumn = buildRowTextColumn(true);
         TextView titleView = buildRowTitle(rowModel.getTitle());
         TextView summaryView = buildRowSummary(rowModel.getSummary(), false);
-        addRowTitleWithBadge(textColumn, titleView, decoration);
+        addRowTitleWithBadge(textColumn, titleView, rowModel.getDecoration());
         textColumn.addView(summaryView);
         addPreviewBelowSummary(textColumn, rowModel);
         row.addView(textColumn);
@@ -4513,7 +4513,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         LinearLayout textColumn = buildRowTextColumn(true);
         TextView titleView = buildRowTitle(rowModel.getTitle());
         TextView summaryView = buildRowSummary(rowModel.getSummary(), false);
-        addRowTitleWithBadge(textColumn, titleView, decoration);
+        addRowTitleWithBadge(textColumn, titleView, rowModel.getDecoration());
         textColumn.addView(summaryView);
         addPreviewBelowSummary(textColumn, rowModel);
         row.addView(textColumn);
@@ -4554,7 +4554,7 @@ public final class GboardPatchesSettingsActivity extends Activity
         LinearLayout textColumn = buildRowTextColumn(true);
         TextView titleView = buildRowTitle(rowModel.getTitle());
         TextView summaryView = buildRowSummary(rowModel.getSummary(), false);
-        addRowTitleWithBadge(textColumn, titleView, decoration);
+        addRowTitleWithBadge(textColumn, titleView, rowModel.getDecoration());
         textColumn.addView(summaryView);
         addPreviewBelowSummary(textColumn, rowModel);
         row.addView(textColumn);

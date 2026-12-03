@@ -2303,3 +2303,11 @@
 - **Files Modified**:
   - `gradle.properties`, `patches-bundle.json`, `Version.md` (Appended), `GboardPatchRegistry.kt`, `gboard-port-product-catalog.json`, `gboard-port-product-catalog.sha256`, `GboardExpressiveKeyboardPatchShapeTest.kt`, `ExpressiveConfig.java`, `ExpressiveKeyDrawable.java`, `ExpressiveKeyboardRuntime.java`, `GboardExpressiveKeyboardFeature.java`, `GboardPatchesSettingsContract.java`, `GboardPatchesSettingsActivity.java`, `GboardExpressiveKeyboardTest.java`, and reconciled test suites.
 - **Status**: Implemented & Invariants Verified; Remote CI & Release Triggered
+
+## [2026-12-03 14:36:00 IST] - Fix GboardPatchesSettingsActivity Badge Decoration Accessors
+- **Action**: Replaced three `decoration` variable references in `createToggleRow`, `createSelectorRow`, and `createCommandRow` with `rowModel.getDecoration()` after CI (`47071045228`, `47071045317`) flagged `cannot find symbol` in `compileDebugJavaWithJavac`.
+- **Verification**: Re-running `powershell -ExecutionPolicy Bypass -File scripts/verify-invariants.ps1` and triggering GitHub Actions CI & `v4.6.1` release.
+- **Files Modified**:
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/GboardPatchesSettingsActivity.java`
+  - `Version.md` (Appended)
+- **Status**: Fixed & Pushed; Awaiting Remote CI Verification
