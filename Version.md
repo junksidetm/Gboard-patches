@@ -2311,3 +2311,15 @@
   - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/GboardPatchesSettingsActivity.java`
   - `Version.md` (Appended)
 - **Status**: Fixed & Pushed; Awaiting Remote CI Verification
+
+## [2026-12-03 14:44:00 IST] - Reconcile Remaining 7 Extension Tests for English-Only & Backup Module Count
+- **Action**: Updated the remaining 7 failing extension unit tests in `Unit Tests & Invariants` (`47072794425`) to align with the English-only settings copy and 14-module backup catalog after Zhuyin removal.
+- **Files Modified**:
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/accesspointcount/GboardAccessPointCountSettingsFeatureTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/advancedvoice/GboardAdvancedVoiceSettingsSourceTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/backuprestore/GboardPatchesBackupManagerTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/backuprestore/flagstore/GboardFlagStoreSettingsFeatureTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/settings/GboardPatchesRestartSourceTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/symbolfooter/GboardSymbolFooterOrderSettingsFeatureTest.java`
+  - `Version.md` (Appended)
+- **Status**: Fixed & Pushed; Awaiting Remote CI Green Confirmation
