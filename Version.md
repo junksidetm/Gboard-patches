@@ -2334,3 +2334,22 @@
 - **Files Modified**:
   - `Version.md` (Appended)
 - **Status**: 100% (Verified & Synced Across Mirrors)
+
+
+## [2026-12-03 18:20:00 IST] - Fix Morphe Patcher 2.8.0 Trailing Label Crash in Clipboard & Add Symbols Patches (`v4.6.2`)
+- **Action**: Fixed `IndexOutOfBoundsException: Index 0 out of bounds for length 0` in `app.morphe.patcher.extensions.InstructionExtensions.addCompiledInstructions` when applying `Clipboard Enhancements` (`GboardClipboardLoaderPatch` on `Lfpn;->call()Ljava/lang/Object;`) on Gboard `18.5.4.993608717-release-arm64-v8a` with Morphe Patcher `2.8.0`, and bumped release version to `4.6.2`.
+- **Root Cause**: Trailing `:jasondev_continue` branch labels at the end of smali delegate blocks without a subsequent instruction caused Morphe Patcher `2.8.0`'s `addCompiledInstructions` to index into an empty instruction slice (`Index 0 out of bounds for length 0`).
+- **Remediation**:
+  - Appended `nop` after `:jasondev_continue` in `GboardClipboardLoaderPatch.kt`, `GboardClipboardPrunePatch.kt`, `GboardZhuyinCustomSymbolsEmoticonStatePatch.kt`, and `GboardZhuyinCustomSymbolsRecyclerPatch.kt`.
+  - Added regression test `clipboard loader and prune delegates terminate labels with nop for Morphe Patcher 2_8` in `GboardClipboardTargetSourceContractTest.kt`.
+  - Bumped `gradle.properties` and `patches-bundle.json` to `4.6.2`.
+- **Files Modified**:
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardLoaderPatch.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardPrunePatch.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/addsymbols/GboardZhuyinCustomSymbolsEmoticonStatePatch.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/addsymbols/GboardZhuyinCustomSymbolsRecyclerPatch.kt`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/features/clipboard/GboardClipboardTargetSourceContractTest.kt`
+  - `gradle.properties`
+  - `patches-bundle.json`
+  - `Version.md` (Appended)
+- **Status**: Fixed & Bumped to `v4.6.2`; Verifying Invariants & Remote CI
