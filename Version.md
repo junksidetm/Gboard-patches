@@ -2353,3 +2353,45 @@
   - `patches-bundle.json`
   - `Version.md` (Appended)
 - **Status**: Fixed & Bumped to `v4.6.2`; Verifying Invariants & Remote CI
+
+
+## [2026-12-08 20:50:00 IST] - Upstream v4.6.0 & v4.7.0 Sync Resolution, Conflict Harmonization & Release v4.7.0 Alignment
+- **Action**: Resolved failing daily GitHub Actions `upstream-sync.yml` runs (`47271222196`, `47523469522`, `47653285202`, `47848147741`) by merging upstream `jasonwu1994/Gboard-patches` `v4.6.0` (`ac288df`) and `v4.7.0` (`cd10534`) into `main`, resolving all 47 merge conflicts across fork-modified and Zhuyin/non-English-stripped files, preserving 100% of custom fork modifications and English-only policy, and aligning release metadata to `v4.7.0`.
+- **Root Cause Analysis of GitHub Actions Failure**:
+  - Scheduled `Autonomous Upstream Sync & Verification` (`upstream-sync.yml`) failed daily from `2026-12-04` through `2026-12-07` at step `Attempt merge on sync branch`.
+  - Upstream published `v4.6.0` (`ac288df`: Snippets & Scripts floating panel replacing Top Row Swipe, Second Toolbar Row, language model guide, Rambler battery drain fixes) and `v4.7.0` (`cd10534`: Hide Long-Press Accents, Second Toolbar Row layout controls with M3 Expressive sliders, custom 1–10 Clipboard Columns, Morphe Patcher `2.6.0` / `2.8.0` trailing `nop` fixes).
+  - Automatic merging conflicted across 47 files due to fork's prior Zhuyin removal, non-English `settings-text/values-*` deletion, Expressive Keyboard (Beta) integration, Custom Emoji Font (.ttf), Rambler/Advanced Voice overrides, and v4.6.2 versioning.
+- **Conflict Resolution & Fork Harmonization**:
+  - **Zhuyin Removal & English-Only Policy Preserved:** Kept all 5 Zhuyin feature/test files and all 12 non-English `settings-text/values-*` files deleted; removed upstream-deleted legacy `toprowswipe` swipe/pointer/gesture/softkey files; converted new upstream patch descriptions (`GboardHideLongPressAccents*`, `GboardSecondToolbar*`, `GboardTopRowPanelLifecyclePatch.kt`, `GboardPatchRegistry.kt`, `patches-list.json`, `patches-bundle.json`) to English-only; updated `GboardTopRowSwipeSettingsFeatureTest.java` and `GboardTopRowSwipeSettingsTest.java` to assert English resources (`values`) instead of `values-b+zh+Hant`.
+  - **Composer & Registry Wiring (`morphe-patcher 2.6.0`):** Updated `GboardContributionWiring.kt`, `GboardPatchRegistry.kt`, `GboardGestureFamilyComposer.kt`, `GboardPointerOwnerTransformation.kt`, `GboardSoftKeyFamilyComposer.kt`, `GboardGestureFamilySelectionStoreTest.kt`, `GboardSoftKeyFamilySelectionStoreTest.kt`, and `GboardPortProductCatalogContractTest.kt` to remove retired `TOP_ROW_SWIPE` / `ZHUYIN_*` entries, adopt `Patch` type signatures, integrate `HIDE_LONG_PRESS_ACCENTS`, and preserve `CUSTOM_EMOJI_FONT` and `EXPRESSIVE_KEYBOARD`.
+  - **Product Catalog & Search Index:** Recalculated `gboard-port-product-catalog.sha256` (`6c71d6944ee81dc134d0aa983b257a5e06ae04d8b3ffb3f1b7d99c83f2f07e50`) for the 47-feature catalog (`1.24.0`); regenerated `GboardSettingsSearchIndexData.java` (51 paths, 199 entries) combining `GboardExpressiveKeyboardFeature` (`0`) and `GboardEmojiFontSettingsFeature` (`32`) with upstream's `GboardSecondToolbarSettingsFeature`, `GboardHideLongPressAccentsSettingsFeature`, language model sub-pages, and Snippets & Scripts sub-pages.
+  - **Voice/Rambler & Backup:** Merged upstream's `CACHE_AND_COALESCE_SBG_AVAILABILITY_CHECKS_FLAG` and `ramblerSelected` battery fix into `GboardAdvancedVoiceStockPolicy.java` while retaining all 6 fork persistent voice flags; merged `GboardTopRowSwipeSettings` into `GboardPatchesBackupManagerTest.java` while keeping Zhuyin excluded.
+  - **Settings Strings & Release Metadata:** Merged `values/gboard_settings_strings.xml` preserving `gboard_patches_emoji_font_*` and `gboard_patches_expressive_*` alongside upstream v4.6.0/v4.7.0 strings; updated `gradle.properties`, `patches-bundle.json`, and `patches-list.json` to `4.7.0` pointing to `https://github.com/junksidetm/Gboard-patches/releases/download/v4.7.0/patches-4.7.0.mpp`.
+- **Verification**:
+  - `pwsh scripts/verify-invariants.ps1`: All 5 critical fork invariants passed (`exit 0`).
+  - Zero remaining conflict markers across repository.
+- **Files Modified / Resolved**:
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/advancedvoice/GboardAdvancedVoiceStockPolicy.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/settings/search/GboardSettingsSearchIndexData.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/toprowswipe/GboardTopRowSwipeSettings.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/toprowswipe/GboardTopRowSwipeSettingsFeature.java`
+  - `extensions/extension/src/main/java/dev/jason/gboardpatches/extension/toprowswipe/GboardTopRowSwipeStrings.java`
+  - `extensions/extension/src/main/settings-text/values/gboard_settings_strings.xml`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/backuprestore/GboardPatchesBackupManagerTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/toprowswipe/GboardTopRowSwipeSettingsFeatureTest.java`
+  - `extensions/extension/src/test/java/dev/jason/gboardpatches/extension/toprowswipe/GboardTopRowSwipeSettingsTest.java`
+  - `gradle.properties`, `patches-bundle.json`, `patches-list.json`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/hidelongpressaccents/*`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/secondtoolbar/*`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/features/toprowswipe/*`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardContributionWiring.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPatchRegistry.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardGestureFamilyComposer.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardPointerOwnerTransformation.kt`
+  - `patches/src/main/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilyComposer.kt`
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.sha256`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPortProductCatalogContractTest.kt`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardGestureFamilySelectionStoreTest.kt`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilySelectionStoreTest.kt`
+  - `Version.md` (Appended)
+- **Status**: Merged & Invariants Verified Locally; Pushing for Remote CI (`ci-tests.yml`, `release.yml`, `upstream-sync.yml`) Verification
