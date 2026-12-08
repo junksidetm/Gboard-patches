@@ -2395,3 +2395,22 @@
   - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/shared/GboardSoftKeyFamilySelectionStoreTest.kt`
   - `Version.md` (Appended)
 - **Status**: Merged & Invariants Verified Locally; Pushing for Remote CI (`ci-tests.yml`, `release.yml`, `upstream-sync.yml`) Verification
+
+
+## [2026-12-08 21:00:00 IST] - Remove Retired gesture_dispatcher_type Binding Contract for v4.7.0 Target Binding Generation
+- **Action**: Fixed `:patches:generateGboardVersionBindings` CI failure (`Catalog binding contracts must exactly match the complete required binding union`) by removing the unused `gesture_dispatcher_type` binding left behind after upstream replaced `swipeable_custom_top_row` gesture hooks and fork removed `zhuyin_quick_traditional_simplified_toggle`.
+- **Changes Applied**:
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.json`: Removed `"gesture_dispatcher_type": "type"` from `binding_contracts` (238 -> 237 bindings).
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.sha256`: Recalculated canonical SHA-256 (`176a89cf20bb563d5e7877366c2f583e439c2e11a1da81a98a7543336279a290`).
+  - `patches/src/main/resources/gboard/gboard-version-bindings.json`: Removed unused `gesture_dispatcher_type` binding (238 -> 237 bindings).
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPortProductCatalogContractTest.kt` & `TargetBindingCompilerTest.kt`: Aligned authoritative binding count (`237`) and `AUTHORITATIVE_SOURCE_SHA256` (`24395a430b862608411dd8fe6967779ab83f1ab6f6801bfde389aae558b6c219`).
+- **Verification**:
+  - Re-running remote GitHub Actions `ci-tests.yml` and `release.yml`.
+- **Files Modified**:
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.json`
+  - `patches/src/main/resources/gboard/gboard-port-product-catalog.sha256`
+  - `patches/src/main/resources/gboard/gboard-version-bindings.json`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/patches/gboard/registry/GboardPortProductCatalogContractTest.kt`
+  - `patches/src/test/kotlin/dev/jason/gboardpatches/tools/bindings/TargetBindingCompilerTest.kt`
+  - `Version.md` (Appended)
+- **Status**: Fixed & Pushing for Remote CI Verification

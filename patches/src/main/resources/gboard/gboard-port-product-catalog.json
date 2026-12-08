@@ -134,7 +134,6 @@
     "frosted_nav_params_constructor": "method",
     "frosted_shown": "method",
     "gesture_dispatch": "method",
-    "gesture_dispatcher_type": "type",
     "gesture_stock_delegate_field": "field",
     "gesture_stock_dispatch": "method",
     "incognito_dictation_flag": "field",
